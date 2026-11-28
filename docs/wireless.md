@@ -31,6 +31,29 @@ AP MAC: 32:30:F9:6E:10:74
 ```
 In this mode you need to discover IP address granted by DHCP. In line `ST IP4` is the address that you need to use in configurator. If there is `0.0.0.0`, that means that FC was not able to connect to home network.
 
+## Bluetooth LE configuration (ESP32-S3)
+
+> [!NOTE]
+> To use the BLE connection, enable the `SOFTSERIAL` feature. On ESP32-S3 the BLE link shows up as `SOFTSERIAL2` in the Ports tab, with the `MSP` function turned on by default. Unlike WiFi, BLE starts at boot and stays active. Turn off `MSP` on `SOFTSERIAL2` to disable it.
+
+BLE uses a GATT profile compatible with `SpeedyBee V2` (service `0xABF0`), which Betaflight App recognizes. The device advertises as `ESP-FC`. In the Betaflight App (a Chromium based browser with Web Bluetooth is required), choose `I can't find my Bluetooth device` from the port list, select `ESP-FC`, pair, and connect.
+
+CLI equivalent:
+```
+set serial_soft_1 1 115200 0
+```
+
+You can check the connection status by typing `ble` in the CLI tab. `STATUS` is `OFF` (BLE not started), `ADVERTISING` (waiting for a connection), or `CONNECTED`.
+```
+ble
+   MAC: 30:30:F9:6E:10:76
+STATUS: ADVERTISING
+   MTU: 23
+```
+
+> [!NOTE]
+> ESP32-S3 firmware uses `partitions_4M_nota_ble.csv`. The application partition is larger and the blackbox flash partition is smaller. Flash the full (merged) image when you upgrade.
+
 ## ESP-NOW control
 
 ESP-NOW is a proprietary wireless communication protocol defined by Espressif, which enables the direct, quick and low-power control of smart devices, without the need of a router. 

@@ -273,6 +273,10 @@ public:
       case SERIAL_ID_SOFTSERIAL_1:
         return SERIAL_SOFT_0;
 #endif
+#ifdef ESPFC_SERIAL_SOFT_1
+      case SERIAL_ID_SOFTSERIAL_2:
+        return SERIAL_SOFT_1;
+#endif
       default:
         break;
     }

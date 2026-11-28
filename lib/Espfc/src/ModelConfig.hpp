@@ -424,6 +424,9 @@ enum SerialPort
 #ifdef ESPFC_SERIAL_SOFT_0
   SERIAL_SOFT_0,
 #endif
+#ifdef ESPFC_SERIAL_SOFT_1
+  SERIAL_SOFT_1,
+#endif
   SERIAL_UART_COUNT
 };
 
@@ -1089,6 +1092,12 @@ public:
 #ifdef ESPFC_SERIAL_SOFT_0
       [SERIAL_SOFT_0] = {.id = SERIAL_ID_SOFTSERIAL_1,
                          .functionMask = ESPFC_SERIAL_SOFT_0_FN,
+                         .baud = SERIAL_SPEED_115200,
+                         .blackboxBaud = SERIAL_SPEED_NONE},
+#endif
+#ifdef ESPFC_SERIAL_SOFT_1
+      [SERIAL_SOFT_1] = {.id = SERIAL_ID_SOFTSERIAL_2,
+                         .functionMask = ESPFC_SERIAL_SOFT_1_FN,
                          .baud = SERIAL_SPEED_115200,
                          .blackboxBaud = SERIAL_SPEED_NONE},
 #endif

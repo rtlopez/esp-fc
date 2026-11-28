@@ -32,6 +32,10 @@ SerialManager::SerialManager(Model& model, TelemetryManager& telemetry)
       ,
       _wireless(model)
 #endif
+#ifdef ESPFC_SERIAL_SOFT_1_BLE
+      ,
+      _bluetooth(model)
+#endif
 {
 }
 
@@ -170,6 +174,9 @@ int SerialManager::begin()
 #ifdef ESPFC_SERIAL_SOFT_0_WIFI
   _wireless.begin();
 #endif
+#ifdef ESPFC_SERIAL_SOFT_1_BLE
+  _bluetooth.begin();
+#endif
 
   return 1;
 }
@@ -233,6 +240,12 @@ int FAST_CODE_ATTR SerialManager::update()
   if (_current == SERIAL_SOFT_0)
   {
     _wireless.update();
+  }
+#endif
+#ifdef ESPFC_SERIAL_SOFT_1_BLE
+  if (_current == SERIAL_SOFT_1)
+  {
+    _bluetooth.update();
   }
 #endif
 
