@@ -43,7 +43,9 @@ CLI equivalent:
 set serial_soft_1 1 115200 0
 ```
 
-You can check the connection status by typing `ble` in the CLI tab. `STATUS` is `OFF` (BLE not started), `ADVERTISING` (waiting for a connection), or `CONNECTED`.
+Arming is blocked (`MSP` arming disable flag) while a BLE client is connected. BLE is paused while the craft is armed. Advertising stops and any active connection is dropped. It resumes automatically after disarm.
+
+You can check the connection status by typing `ble` in the CLI tab. `STATUS` is `OFF` (BLE not started), `PAUSED` (armed), `ADVERTISING` (waiting for a connection), or `CONNECTED`.
 ```
 ble
    MAC: 30:30:F9:6E:10:76

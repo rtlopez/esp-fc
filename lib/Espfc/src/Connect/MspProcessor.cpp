@@ -218,6 +218,7 @@ void MspProcessor::processCommand(MspMessage& m, MspResponse& r, Stream::ReadWri
       r.writeU16(16415); // USE_MAG
       r.writeU16(16421); // USE_VTX
       r.writeU16(16422); // USE_ALTHOLD
+      r.writeU16(16423); // USE_SOFTSERIAL
       break;
 
     case MSP_UID:

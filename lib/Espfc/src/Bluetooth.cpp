@@ -4,7 +4,7 @@
 
 namespace Espfc {
 
-Bluetooth::Bluetooth(Model& model): _model(model), _started(false), _adapter(*Hal::getBleClient()) {}
+Bluetooth::Bluetooth(Model& model): _model(model), _started(false), _armed(false), _connected(false), _adapter(*Hal::getBleClient()) {}
 
 int Bluetooth::begin()
 {
@@ -20,7 +20,23 @@ int Bluetooth::begin()
 
 int Bluetooth::update()
 {
-  if (_started) Hal::Ble::completeTx();
+  if (!_started) return 0;
+
+  const bool connected = Hal::Ble::isConnected();
+  if (connected != _connected)
+  {
+    _connected = connected;
+    _model.setArmingDisabled(ARMING_DISABLED_MSP, connected);
+  }
+
+  const bool armed = _model.isModeActive(MODE_ARMED);
+  if (armed != _armed)
+  {
+    _armed = armed;
+    Hal::Ble::setEnabled(!armed);
+  }
+
+  Hal::Ble::completeTx();
   return 1;
 }
 

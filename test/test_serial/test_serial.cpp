@@ -127,6 +127,90 @@ void test_serial_update_skips_port_used_as_serial_rx()
   TEST_ASSERT_EQUAL_size_t(mspApiVersionRequest.size(), port.rx.size());
 }
 
+static Hal::BleStatus bleStatus()
+{
+  Hal::BleStatus status;
+  Hal::Ble::getStatus(status);
+  return status;
+}
+
+void test_serial_ble_skipped_without_softserial_feature()
+{
+  Model model;
+  TelemetryManager telemetry(model);
+  SerialManager manager(model, telemetry);
+  model.config.featureMask &= ~FEATURE_SOFTSERIAL;
+
+  manager.begin();
+
+  TEST_ASSERT_NULL(model.state.serial[SERIAL_SOFT_1].stream);
+}
+
+void test_serial_ble_attaches_stream()
+{
+  Model model;
+  TelemetryManager telemetry(model);
+  SerialManager manager(model, telemetry);
+  model.config.featureMask |= FEATURE_SOFTSERIAL;
+
+  manager.begin();
+
+  TEST_ASSERT_NOT_NULL(model.state.serial[SERIAL_SOFT_1].stream);
+  TEST_ASSERT_TRUE(bleStatus().active);
+}
+
+void test_serial_ble_disabled_when_armed_and_enabled_when_disarmed()
+{
+  Model model;
+  TelemetryManager telemetry(model);
+  SerialManager manager(model, telemetry);
+  model.config.featureMask |= FEATURE_SOFTSERIAL;
+  manager.begin();
+  Hal::Ble::setEnabled(true);
+
+  runCycle(manager);
+  TEST_ASSERT_TRUE(bleStatus().enabled);
+
+  model.updateModes(1 << MODE_ARMED);
+  runCycle(manager);
+  TEST_ASSERT_FALSE(bleStatus().enabled);
+
+  model.updateModes(0);
+  runCycle(manager);
+  TEST_ASSERT_TRUE(bleStatus().enabled);
+}
+
+void test_serial_ble_connection_disables_arming()
+{
+  Model model;
+  TelemetryManager telemetry(model);
+  SerialManager manager(model, telemetry);
+  model.config.featureMask |= FEATURE_SOFTSERIAL;
+  manager.begin();
+
+  Hal::Ble::setConnected(true);
+  runCycle(manager);
+  TEST_ASSERT_TRUE(model.getArmingDisabled(ARMING_DISABLED_MSP));
+
+  Hal::Ble::setConnected(false);
+  runCycle(manager);
+  TEST_ASSERT_FALSE(model.getArmingDisabled(ARMING_DISABLED_MSP));
+}
+
+void test_serial_ble_keeps_msp_arming_flag_while_connection_unchanged()
+{
+  Model model;
+  TelemetryManager telemetry(model);
+  SerialManager manager(model, telemetry);
+  model.config.featureMask |= FEATURE_SOFTSERIAL;
+  manager.begin();
+  Hal::Ble::setConnected(false);
+
+  model.setArmingDisabled(ARMING_DISABLED_MSP, true);
+  runCycle(manager);
+  TEST_ASSERT_TRUE(model.getArmingDisabled(ARMING_DISABLED_MSP));
+}
+
 int main(int argc, char** argv)
 {
   UNITY_BEGIN();
@@ -137,5 +221,10 @@ int main(int argc, char** argv)
   RUN_TEST(test_serial_update_responds_to_msp_request);
   RUN_TEST(test_serial_update_ignores_msp_when_function_not_set);
   RUN_TEST(test_serial_update_skips_port_used_as_serial_rx);
+  RUN_TEST(test_serial_ble_skipped_without_softserial_feature);
+  RUN_TEST(test_serial_ble_attaches_stream);
+  RUN_TEST(test_serial_ble_disabled_when_armed_and_enabled_when_disarmed);
+  RUN_TEST(test_serial_ble_connection_disables_arming);
+  RUN_TEST(test_serial_ble_keeps_msp_arming_flag_while_connection_unchanged);
   return UNITY_END();
 }

@@ -19,6 +19,8 @@ public:
 private:
   Model& _model;
   bool _started;
+  bool _armed;
+  bool _connected;
   Device::SerialDeviceAdapter<Hal::BleClient> _adapter;
 };
 

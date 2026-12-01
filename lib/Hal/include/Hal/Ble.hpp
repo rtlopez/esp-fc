@@ -11,6 +11,7 @@ struct BleStatus
   char mac[18] = {0};
   uint16_t mtu = 0;
   bool active = false;
+  bool enabled = false;
   bool connected = false;
 };
 
@@ -39,8 +40,14 @@ class Ble
 {
 public:
   static bool begin(const char* name);
+  // Stops advertising and drops connection when disabled, stack stays initialized for fast resume.
+  static void setEnabled(bool enabled);
+  static bool isConnected();
   static void getStatus(BleStatus& status);
   static void completeTx();
+#if defined(UNIT_TEST)
+  static void setConnected(bool connected);
+#endif
 };
 
 BleClient* getBleClient();

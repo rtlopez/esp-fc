@@ -17,7 +17,6 @@
 #include <esp_gatts_api.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/stream_buffer.h>
-#include <freertos/task.h>
 
 namespace {
 
@@ -34,9 +33,7 @@ constexpr size_t MAX_VALUE_LEN = 512;
 constexpr size_t MAX_NAME_LEN = 20;
 constexpr size_t RX_BUF_LEN = 1024;
 constexpr size_t TX_BUF_LEN = 2048;
-constexpr uint32_t TX_TASK_STACK = 3072;
-constexpr UBaseType_t TX_TASK_PRIORITY = 5;
-constexpr TickType_t TX_TASK_TIMEOUT = pdMS_TO_TICKS(20);
+constexpr size_t TX_PACKETS_PER_UPDATE = 4;
 
 enum AttrIndex
 {
@@ -59,13 +56,16 @@ StaticStreamBuffer_t txStruct;
 uint8_t txStorage[TX_BUF_LEN + 1];
 StreamBufferHandle_t txBuf = nullptr;
 
-TaskHandle_t txTask = nullptr;
+uint8_t txChunk[MAX_VALUE_LEN];
 
+bool started = false;
+std::atomic<bool> enabled{true};
 std::atomic<bool> connected{false};
 std::atomic<bool> congested{false};
 std::atomic<uint16_t> connId{0};
 std::atomic<uint16_t> mtu{DEFAULT_MTU};
 esp_gatt_if_t gattsIf = ESP_GATT_IF_NONE;
+esp_bd_addr_t remoteBda = {0};
 uint16_t handles[IDX_COUNT] = {0};
 
 uint8_t prepBuf[MAX_VALUE_LEN];
@@ -127,33 +127,6 @@ void buildAdvData(const char* name)
   advParams.adv_filter_policy = ADV_FILTER_ALLOW_SCAN_ANY_CON_ANY;
 }
 
-void wakeTxTask()
-{
-  if (txTask) xTaskNotifyGive(txTask);
-}
-
-void txTaskFn(void*)
-{
-  static uint8_t chunk[MAX_VALUE_LEN];
-  while (true)
-  {
-    ulTaskNotifyTake(pdTRUE, TX_TASK_TIMEOUT);
-    while (!xStreamBufferIsEmpty(txBuf))
-    {
-      if (!connected)
-      {
-        xStreamBufferReceive(txBuf, chunk, sizeof(chunk), 0);
-        continue;
-      }
-      if (congested) break;
-      const size_t maxLen = std::min<size_t>(sizeof(chunk), mtu - ATT_HEADER_LEN);
-      const size_t len = xStreamBufferReceive(txBuf, chunk, maxLen, 0);
-      if (!len) break;
-      esp_ble_gatts_send_indicate(gattsIf, connId, handles[IDX_TX_VAL], len, chunk, false);
-    }
-  }
-}
-
 void handleWrite(esp_gatt_if_t gatts_if, const esp_ble_gatts_cb_param_t::gatts_write_evt_param& w)
 {
   if (w.handle != handles[IDX_RX_VAL]) return;
@@ -195,7 +168,7 @@ void handleWrite(esp_gatt_if_t gatts_if, const esp_ble_gatts_cb_param_t::gatts_w
 
 void gapHandler(esp_gap_ble_cb_event_t event, esp_ble_gap_cb_param_t* param)
 {
-  if (event == ESP_GAP_BLE_ADV_DATA_RAW_SET_COMPLETE_EVT)
+  if (event == ESP_GAP_BLE_ADV_DATA_RAW_SET_COMPLETE_EVT && enabled)
   {
     esp_ble_gap_start_advertising(&advParams);
   }
@@ -219,6 +192,12 @@ void gattsHandler(esp_gatts_cb_event_t event, esp_gatt_if_t gatts_if, esp_ble_ga
       break;
 
     case ESP_GATTS_CONNECT_EVT: {
+      if (!enabled)
+      {
+        esp_ble_gap_disconnect(param->connect.remote_bda);
+        break;
+      }
+      std::memcpy(remoteBda, param->connect.remote_bda, sizeof(esp_bd_addr_t));
       connId = param->connect.conn_id;
       mtu = DEFAULT_MTU;
       congested = false;
@@ -237,8 +216,7 @@ void gattsHandler(esp_gatts_cb_event_t event, esp_gatt_if_t gatts_if, esp_ble_ga
       connected = false;
       congested = false;
       prepLen = 0;
-      wakeTxTask();
-      esp_ble_gap_start_advertising(&advParams);
+      if (enabled) esp_ble_gap_start_advertising(&advParams);
       break;
 
     case ESP_GATTS_MTU_EVT:
@@ -247,7 +225,6 @@ void gattsHandler(esp_gatts_cb_event_t event, esp_gatt_if_t gatts_if, esp_ble_ga
 
     case ESP_GATTS_CONGEST_EVT:
       congested = param->congest.congested;
-      if (!congested) wakeTxTask();
       break;
 
     case ESP_GATTS_WRITE_EVT:
@@ -306,7 +283,7 @@ BleClient* getBleClient()
 
 bool Ble::begin(const char* name)
 {
-  if (txTask) return true;
+  if (started) return true;
 
   rxBuf = xStreamBufferCreateStatic(RX_BUF_LEN, 1, rxStorage, &rxStruct);
   txBuf = xStreamBufferCreateStatic(TX_BUF_LEN, 1, txStorage, &txStruct);
@@ -318,18 +295,32 @@ bool Ble::begin(const char* name)
   if (esp_ble_gap_set_device_name(name) != ESP_OK) return false;
   esp_ble_gatt_set_local_mtu(LOCAL_MTU);
 
-  if (xTaskCreatePinnedToCore(txTaskFn, "bleTx", TX_TASK_STACK, nullptr, TX_TASK_PRIORITY, &txTask,
-                              CONFIG_BT_BLUEDROID_PINNED_TO_CORE) != pdPASS)
-  {
-    return false;
-  }
+  started = esp_ble_gatts_app_register(APP_ID) == ESP_OK;
+  return started;
+}
 
-  return esp_ble_gatts_app_register(APP_ID) == ESP_OK;
+void Ble::setEnabled(bool en)
+{
+  if (!started || enabled == en) return;
+  enabled = en;
+  if (en)
+  {
+    esp_ble_gap_start_advertising(&advParams);
+    return;
+  }
+  esp_ble_gap_stop_advertising();
+  if (connected) esp_ble_gap_disconnect(remoteBda);
+}
+
+bool Ble::isConnected()
+{
+  return connected;
 }
 
 void Ble::getStatus(BleStatus& status)
 {
-  status.active = txTask != nullptr;
+  status.active = started;
+  status.enabled = enabled;
   status.connected = connected;
   status.mtu = mtu;
   const uint8_t* mac = status.active ? esp_bt_dev_get_address() : nullptr;
@@ -342,7 +333,23 @@ void Ble::getStatus(BleStatus& status)
 
 void Ble::completeTx()
 {
-  if (txBuf && !xStreamBufferIsEmpty(txBuf)) wakeTxTask();
+  if (!started || xStreamBufferIsEmpty(txBuf)) return;
+
+  if (!connected)
+  {
+    xStreamBufferReset(txBuf);
+    return;
+  }
+
+  const uint16_t conn = connId;
+  const size_t maxLen = std::min<size_t>(sizeof(txChunk), mtu - ATT_HEADER_LEN);
+  size_t packets = std::min<size_t>(TX_PACKETS_PER_UPDATE, esp_ble_get_cur_sendable_packets_num(conn));
+  while (packets-- && !congested)
+  {
+    const size_t len = xStreamBufferReceive(txBuf, txChunk, maxLen, 0);
+    if (!len) break;
+    esp_ble_gatts_send_indicate(gattsIf, conn, handles[IDX_TX_VAL], len, txChunk, false);
+  }
 }
 
 void BleClient::begin(const SerialDeviceConfig& conf)
