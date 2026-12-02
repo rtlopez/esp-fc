@@ -35,7 +35,7 @@ private:
   int _peek = -1;
 };
 
-// BLE serial bridge exposing SpeedyBee V2 compatible GATT profile, recognized by Betaflight Configurator.
+// BLE serial bridge exposing Nordic UART Service, recognized by Betaflight App and generic BLE terminals.
 class Ble
 {
 public:

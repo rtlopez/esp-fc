@@ -1029,10 +1029,7 @@ void Cli::execute(CliCmd& cmd, Stream::Printer& s)
     s.print("   MAC: ");
     s.println(status.mac);
     s.print("STATUS: ");
-    s.println(!status.active    ? "OFF"
-              : !status.enabled ? "PAUSED"
-              : status.connected ? "CONNECTED"
-                                 : "ADVERTISING");
+    s.println(!status.active ? "OFF" : !status.enabled ? "PAUSED" : status.connected ? "CONNECTED" : "ADVERTISING");
     s.print("   MTU: ");
     s.println(status.mtu);
   }

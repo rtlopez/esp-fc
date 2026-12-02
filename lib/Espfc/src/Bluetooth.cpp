@@ -4,7 +4,10 @@
 
 namespace Espfc {
 
-Bluetooth::Bluetooth(Model& model): _model(model), _started(false), _armed(false), _connected(false), _adapter(*Hal::getBleClient()) {}
+Bluetooth::Bluetooth(Model& model)
+    : _model(model), _started(false), _armed(false), _connected(false), _adapter(*Hal::getBleClient())
+{
+}
 
 int Bluetooth::begin()
 {

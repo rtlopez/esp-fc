@@ -36,14 +36,21 @@ In this mode you need to discover IP address granted by DHCP. In line `ST IP4` i
 > [!NOTE]
 > To use the BLE connection, enable the `SOFTSERIAL` feature. On ESP32-S3 the BLE link shows up as `SOFTSERIAL2` in the Ports tab, with the `MSP` function turned on by default. Unlike WiFi, BLE starts at boot and stays active. Turn off `MSP` on `SOFTSERIAL2` to disable it.
 
-BLE uses a GATT profile compatible with `SpeedyBee V2` (service `0xABF0`), which Betaflight App recognizes. The device advertises as `ESP-FC`. In the Betaflight App (a Chromium based browser with Web Bluetooth is required), choose `I can't find my Bluetooth device` from the port list, select `ESP-FC`, pair, and connect.
+The device is visible as `ESP-FC`. You can connect to it with the Betaflight App, and also with BLE UART terminal apps, for example nRF Toolbox or Serial Bluetooth Terminal.
+
+- Desktop: use the Betaflight App in a Chromium based browser (Chrome, Edge). Choose `I can't find my Bluetooth device` from the port list, select `ESP-FC`, pair, and connect.
+- Linux: Chromium does not enable Bluetooth for web pages by default, so the `I can't find my Bluetooth device` option is not shown. Enable `chrome://flags/#enable-experimental-web-platform-features` and restart the browser. For the Chromium snap, the `bluez` interface must also be connected (`snap connections chromium`).
+- Android: use the Betaflight App for Android, choose the Bluetooth port, and select `ESP-FC`.
+
+> [!TIP]
+> If the connection fails after a firmware update, remove `ESP-FC` from the paired devices on your phone or computer and add it again. On Linux, use `bluetoothctl remove <MAC>`.
 
 CLI equivalent:
 ```
 set serial_soft_1 1 115200 0
 ```
 
-Arming is blocked (`MSP` arming disable flag) while a BLE client is connected. BLE is paused while the craft is armed. Advertising stops and any active connection is dropped. It resumes automatically after disarm.
+Arming is blocked while a BLE client is connected, the Betaflight App shows `MSP` as the reason. Bluetooth is turned off while the craft is armed, and any active connection is dropped. It turns on again automatically after disarm.
 
 You can check the connection status by typing `ble` in the CLI tab. `STATUS` is `OFF` (BLE not started), `PAUSED` (armed), `ADVERTISING` (waiting for a connection), or `CONNECTED`.
 ```
@@ -54,7 +61,7 @@ STATUS: ADVERTISING
 ```
 
 > [!NOTE]
-> ESP32-S3 firmware uses `partitions_4M_nota_ble.csv`. The application partition is larger and the blackbox flash partition is smaller. Flash the full (merged) image when you upgrade.
+> ESP32-S3 firmware with Bluetooth uses a different flash layout, with less space for blackbox logs. Flash the full (merged) image when you upgrade.
 
 ## ESP-NOW control
 
