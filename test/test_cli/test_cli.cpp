@@ -1,4 +1,5 @@
 #include <Connect/Cli.hpp>
+#include <Hal/Ble.hpp>
 #include <Stream/Printer.hpp>
 #include <cstring>
 #include <string>
@@ -302,6 +303,40 @@ void test_cli_bf_sensor_hardware()
   TEST_ASSERT_NOT_EQUAL(std::string::npos, result.find("mag: AUTO,"));
 }
 
+void test_cli_ble_status()
+{
+  Model model;
+  Cli cli{model};
+  CliCmd cmd;
+
+  cli.process('#', cmd, printer);
+
+  auto runBle = [&]() {
+    stream.flush();
+    for (char c : std::string("ble\n"))
+    {
+      cli.process(c, cmd, printer);
+    }
+    return stream.str();
+  };
+
+  auto result = runBle();
+  TEST_ASSERT_NOT_EQUAL(std::string::npos, result.find("   MAC: "));
+  TEST_ASSERT_NOT_EQUAL(std::string::npos, result.find("STATUS: OFF"));
+  TEST_ASSERT_NOT_EQUAL(std::string::npos, result.find("   MTU: "));
+
+  Hal::Ble::begin("esp-fc-test");
+  Hal::Ble::setEnabled(false);
+  TEST_ASSERT_NOT_EQUAL(std::string::npos, runBle().find("STATUS: PAUSED"));
+
+  Hal::Ble::setEnabled(true);
+  Hal::Ble::setConnected(false);
+  TEST_ASSERT_NOT_EQUAL(std::string::npos, runBle().find("STATUS: ADVERTISING"));
+
+  Hal::Ble::setConnected(true);
+  TEST_ASSERT_NOT_EQUAL(std::string::npos, runBle().find("STATUS: CONNECTED"));
+}
+
 static void fill(CliCmd& cmd, const char* s)
 {
   std::strncpy(cmd.buff, s, sizeof(cmd.buff) - 1);
@@ -497,6 +532,7 @@ int main(int argc, char** argv)
   RUN_TEST(test_cli_set_mixer_type);
   RUN_TEST(test_cli_bf_get_mag_calibration);
   RUN_TEST(test_cli_bf_sensor_hardware);
+  RUN_TEST(test_cli_ble_status);
   RUN_TEST(test_cli_parse_empty);
   RUN_TEST(test_cli_parse_single);
   RUN_TEST(test_cli_parse_multiple_args);

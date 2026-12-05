@@ -146,6 +146,19 @@ void test_serial_ble_skipped_without_softserial_feature()
   TEST_ASSERT_NULL(model.state.serial[SERIAL_SOFT_1].stream);
 }
 
+void test_serial_ble_skipped_without_function_mask()
+{
+  Model model;
+  TelemetryManager telemetry(model);
+  SerialManager manager(model, telemetry);
+  model.config.featureMask |= FEATURE_SOFTSERIAL;
+  model.config.serial[SERIAL_SOFT_1].functionMask = SERIAL_FUNCTION_NONE;
+
+  manager.begin();
+
+  TEST_ASSERT_NULL(model.state.serial[SERIAL_SOFT_1].stream);
+}
+
 void test_serial_ble_attaches_stream()
 {
   Model model;
@@ -222,6 +235,7 @@ int main(int argc, char** argv)
   RUN_TEST(test_serial_update_ignores_msp_when_function_not_set);
   RUN_TEST(test_serial_update_skips_port_used_as_serial_rx);
   RUN_TEST(test_serial_ble_skipped_without_softserial_feature);
+  RUN_TEST(test_serial_ble_skipped_without_function_mask);
   RUN_TEST(test_serial_ble_attaches_stream);
   RUN_TEST(test_serial_ble_disabled_when_armed_and_enabled_when_disarmed);
   RUN_TEST(test_serial_ble_connection_disables_arming);

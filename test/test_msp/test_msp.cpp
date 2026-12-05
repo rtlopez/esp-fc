@@ -353,6 +353,21 @@ void test_msp_cf_serial_config_reports_soft_serial_when_enabled()
   TEST_ASSERT_EQUAL_UINT8(SERIAL_ID_SOFTSERIAL_2, ids[SERIAL_SOFT_1]);
 }
 
+void test_msp_build_info_reports_capabilities()
+{
+  Model model;
+  MspProcessor msp(model);
+  MspMessage m;
+  m.cmd = MSP_BUILD_INFO;
+  MspResponse r;
+  MockSerialStream serial;
+
+  msp.processCommand(m, r, serial);
+
+  TEST_ASSERT_EQUAL_INT(1, r.result);
+  TEST_ASSERT_GREATER_THAN_UINT16(0, r.len);
+}
+
 void test_msp_cf_serial_config_hides_soft_serial_when_disabled()
 {
   Model model;
@@ -377,6 +392,7 @@ int main(int argc, char** argv)
   RUN_TEST(test_msp_serial_soft_1_default_config);
   RUN_TEST(test_msp_set_cf_serial_config_soft_1);
   RUN_TEST(test_msp_cf_serial_config_reports_soft_serial_when_enabled);
+  RUN_TEST(test_msp_build_info_reports_capabilities);
   RUN_TEST(test_msp_cf_serial_config_hides_soft_serial_when_disabled);
   RUN_TEST(test_msp_message_append_bounds);
   RUN_TEST(test_msp_message_read_bounds);
