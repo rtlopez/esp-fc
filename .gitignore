@@ -45,3 +45,4 @@ __pycache__
 /coverage.xml
 /test-report.xml
 /coverage/
+AGENTS.local.md
