@@ -31,6 +31,38 @@ AP MAC: 32:30:F9:6E:10:74
 ```
 In this mode you need to discover IP address granted by DHCP. In line `ST IP4` is the address that you need to use in configurator. If there is `0.0.0.0`, that means that FC was not able to connect to home network.
 
+## Bluetooth LE configuration (ESP32-S3)
+
+> [!NOTE]
+> To use the BLE connection, enable the `SOFTSERIAL` feature. On ESP32-S3 the BLE link shows up as `SOFTSERIAL2` in the Ports tab, with the `MSP` function turned on by default. Unlike WiFi, BLE starts at boot and stays active. Turn off `MSP` on `SOFTSERIAL2` to disable it.
+
+The device is visible as `ESP-FC`. You can connect to it with the Betaflight App, and also with BLE UART terminal apps, for example nRF Toolbox or Serial Bluetooth Terminal.
+
+- Desktop: use the Betaflight App in a Chromium based browser (Chrome, Edge). Choose `I can't find my Bluetooth device` from the port list, select `ESP-FC`, pair, and connect.
+- Linux: Chromium does not enable Bluetooth for web pages by default, so the `I can't find my Bluetooth device` option is not shown. Enable `chrome://flags/#enable-experimental-web-platform-features` and restart the browser. For the Chromium snap, the `bluez` interface must also be connected (`snap connections chromium`).
+- Android: use the Betaflight App for Android, choose the Bluetooth port, and select `ESP-FC`.
+
+> [!TIP]
+> If the connection fails after a firmware update, remove `ESP-FC` from the paired devices on your phone or computer and add it again. On Linux, use `bluetoothctl remove <MAC>`.
+
+CLI equivalent:
+```
+set serial_soft_1 1 115200 0
+```
+
+Arming is blocked while a BLE client is connected, the Betaflight App shows `MSP` as the reason. Bluetooth is turned off while the craft is armed, and any active connection is dropped. It turns on again automatically after disarm.
+
+You can check the connection status by typing `ble` in the CLI tab. `STATUS` is `OFF` (BLE not started), `PAUSED` (armed), `ADVERTISING` (waiting for a connection), or `CONNECTED`.
+```
+ble
+   MAC: 30:30:F9:6E:10:76
+STATUS: ADVERTISING
+   MTU: 23
+```
+
+> [!NOTE]
+> ESP32-S3 firmware with Bluetooth uses a different flash layout, with less space for blackbox logs. Flash the full (merged) image when you upgrade.
+
 ## ESP-NOW control
 
 ESP-NOW is a proprietary wireless communication protocol defined by Espressif, which enables the direct, quick and low-power control of smart devices, without the need of a router. 

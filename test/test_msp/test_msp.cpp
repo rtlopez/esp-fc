@@ -308,6 +308,79 @@ void test_msp2_set_serial_config_invalid_size()
   TEST_ASSERT_EQUAL_INT(-1, result);
 }
 
+void test_msp_serial_soft_1_default_config()
+{
+  Model model;
+  TEST_ASSERT_EQUAL_INT(SERIAL_SOFT_1, model.getSerialIndexById(SERIAL_ID_SOFTSERIAL_2));
+  TEST_ASSERT_EQUAL_INT(SERIAL_ID_SOFTSERIAL_2, model.config.serial[SERIAL_SOFT_1].id);
+  TEST_ASSERT_EQUAL_UINT32(SERIAL_FUNCTION_MSP, model.config.serial[SERIAL_SOFT_1].functionMask);
+}
+
+void test_msp_set_cf_serial_config_soft_1()
+{
+  Model model;
+  const uint8_t baud = SERIAL_SPEED_INDEX_115200;
+  processMsp(model, MSP_SET_CF_SERIAL_CONFIG, {SERIAL_ID_SOFTSERIAL_2, SERIAL_FUNCTION_NONE, 0, baud, 0, 0, 0});
+
+  TEST_ASSERT_EQUAL_UINT32(SERIAL_FUNCTION_NONE, model.config.serial[SERIAL_SOFT_1].functionMask);
+  TEST_ASSERT_EQUAL_UINT32(SERIAL_FUNCTION_MSP, model.config.serial[SERIAL_SOFT_0].functionMask);
+}
+
+static std::vector<uint8_t> cfSerialConfigIds(Model& model)
+{
+  MspProcessor msp(model);
+  MspMessage m;
+  m.cmd = MSP_CF_SERIAL_CONFIG;
+  MspResponse r;
+  MockSerialStream serial;
+  msp.processCommand(m, r, serial);
+  std::vector<uint8_t> ids;
+  for (int i = 0; i + 7 <= r.len; i += 7)
+  {
+    ids.push_back(r.data[i]);
+  }
+  return ids;
+}
+
+void test_msp_cf_serial_config_reports_soft_serial_when_enabled()
+{
+  Model model;
+  model.config.featureMask |= FEATURE_SOFTSERIAL;
+  const std::vector<uint8_t> ids = cfSerialConfigIds(model);
+
+  TEST_ASSERT_EQUAL_size_t(SERIAL_UART_COUNT, ids.size());
+  TEST_ASSERT_EQUAL_UINT8(SERIAL_ID_SOFTSERIAL_1, ids[SERIAL_SOFT_0]);
+  TEST_ASSERT_EQUAL_UINT8(SERIAL_ID_SOFTSERIAL_2, ids[SERIAL_SOFT_1]);
+}
+
+void test_msp_build_info_reports_capabilities()
+{
+  Model model;
+  MspProcessor msp(model);
+  MspMessage m;
+  m.cmd = MSP_BUILD_INFO;
+  MspResponse r;
+  MockSerialStream serial;
+
+  msp.processCommand(m, r, serial);
+
+  TEST_ASSERT_EQUAL_INT(1, r.result);
+  TEST_ASSERT_GREATER_THAN_UINT16(0, r.len);
+}
+
+void test_msp_cf_serial_config_hides_soft_serial_when_disabled()
+{
+  Model model;
+  model.config.featureMask &= ~FEATURE_SOFTSERIAL;
+  const std::vector<uint8_t> ids = cfSerialConfigIds(model);
+
+  TEST_ASSERT_EQUAL_size_t(SERIAL_UART_COUNT - 2, ids.size());
+  for (uint8_t id : ids)
+  {
+    TEST_ASSERT_TRUE(id < SERIAL_ID_SOFTSERIAL_1);
+  }
+}
+
 int main(int argc, char** argv)
 {
   UNITY_BEGIN();
@@ -316,6 +389,11 @@ int main(int argc, char** argv)
   RUN_TEST(test_msp_set_cf_serial_config_invalid_size);
   RUN_TEST(test_msp2_set_serial_config_known_and_unknown_port);
   RUN_TEST(test_msp2_set_serial_config_invalid_size);
+  RUN_TEST(test_msp_serial_soft_1_default_config);
+  RUN_TEST(test_msp_set_cf_serial_config_soft_1);
+  RUN_TEST(test_msp_cf_serial_config_reports_soft_serial_when_enabled);
+  RUN_TEST(test_msp_build_info_reports_capabilities);
+  RUN_TEST(test_msp_cf_serial_config_hides_soft_serial_when_disabled);
   RUN_TEST(test_msp_message_append_bounds);
   RUN_TEST(test_msp_message_read_bounds);
   RUN_TEST(test_msp_response_write_bounds);

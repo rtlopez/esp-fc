@@ -1,5 +1,6 @@
 #include "Connect/Cli.hpp"
 #include "Device/GyroDevice.hpp"
+#include "Hal/Ble.hpp"
 #include "Hal/Board.hpp"
 #include "Hal/Wifi.hpp"
 #include "Hardware.hpp"
@@ -583,6 +584,9 @@ const Cli::Param* Cli::initialize(ModelConfig& c)
 #ifdef ESPFC_SERIAL_SOFT_0
       Param("serial_soft_0", &c.serial[SERIAL_SOFT_0]),
 #endif
+#ifdef ESPFC_SERIAL_SOFT_1
+      Param("serial_soft_1", &c.serial[SERIAL_SOFT_1]),
+#endif
 #ifdef ESPFC_SERIAL_USB
       Param("serial_usb", &c.serial[SERIAL_USB]),
 #endif
@@ -1015,6 +1019,19 @@ void Cli::execute(CliCmd& cmd, Stream::Printer& s)
     s.println((int)status.mode);
     s.print("CHANNEL: ");
     s.println(status.channel);
+  }
+#endif
+#ifdef ESPFC_SERIAL_SOFT_1_BLE
+  else if (std::strcmp(cmd.args[0], "ble") == 0)
+  {
+    Hal::BleStatus status;
+    Hal::Ble::getStatus(status);
+    s.print("   MAC: ");
+    s.println(status.mac);
+    s.print("STATUS: ");
+    s.println(!status.active ? "OFF" : !status.enabled ? "PAUSED" : status.connected ? "CONNECTED" : "ADVERTISING");
+    s.print("   MTU: ");
+    s.println(status.mtu);
   }
 #endif
   else if (std::strcmp(cmd.args[0], "devinfo") == 0)

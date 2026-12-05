@@ -1,6 +1,7 @@
 #include <unity.h>
 
 #include <Hal/Adc.hpp>
+#include <Hal/Ble.hpp>
 #include <Hal/Board.hpp>
 #include <Hal/Gpio.hpp>
 #include <Hal/HwTimer.hpp>
@@ -280,6 +281,39 @@ void test_hal_serial_uart_is_null_device()
   uart->flush();
 }
 
+void test_hal_ble_client_is_stub_device()
+{
+  Hal::BleClient* ble = Hal::getBleClient();
+  uint8_t buf[4] = {};
+  const uint8_t data[3] = {1, 2, 3};
+
+  TEST_ASSERT_NOT_NULL(ble);
+  TEST_ASSERT_EQUAL_PTR(ble, Hal::getBleClient());
+
+  ble->begin(Hal::SerialDeviceConfig{});
+  ble->updateBaudRate(115200);
+
+  TEST_ASSERT_EQUAL_INT(0, ble->available());
+  TEST_ASSERT_EQUAL_INT(-1, ble->read());
+  TEST_ASSERT_EQUAL_INT(-1, ble->peek());
+  TEST_ASSERT_EQUAL_size_t(0, ble->readMany(buf, sizeof(buf)));
+  TEST_ASSERT_EQUAL_size_t(1, ble->write(0x55));
+  TEST_ASSERT_EQUAL_size_t(sizeof(data), ble->write(data, sizeof(data)));
+  TEST_ASSERT_EQUAL_INT(Hal::SERIAL_TX_BUF_LEN, ble->availableForWrite());
+  TEST_ASSERT_TRUE(ble->isTxFifoEmpty());
+  ble->flush();
+}
+
+void test_hal_ble_set_enabled_before_begin_is_ignored()
+{
+  Hal::Ble::setEnabled(false);
+
+  Hal::BleStatus status;
+  Hal::Ble::getStatus(status);
+  TEST_ASSERT_FALSE(status.active);
+  TEST_ASSERT_TRUE(status.enabled);
+}
+
 int main(int argc, char** argv)
 {
   UNITY_BEGIN();
@@ -301,6 +335,8 @@ int main(int argc, char** argv)
   RUN_TEST(test_hal_queue_selection);
   RUN_TEST(test_hal_serial_uart_lookup);
   RUN_TEST(test_hal_serial_uart_is_null_device);
+  RUN_TEST(test_hal_ble_client_is_stub_device);
+  RUN_TEST(test_hal_ble_set_enabled_before_begin_is_ignored);
 
   return UNITY_END();
 }

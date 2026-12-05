@@ -12,6 +12,9 @@
 #ifdef ESPFC_SERIAL_SOFT_0_WIFI
 #include "Wireless.hpp"
 #endif
+#ifdef ESPFC_SERIAL_SOFT_1_BLE
+#include "Bluetooth.hpp"
+#endif
 
 namespace Espfc {
 
@@ -46,6 +49,9 @@ private:
   Sensor::GpsSensor _gps;
 #ifdef ESPFC_SERIAL_SOFT_0_WIFI
   Wireless _wireless;
+#endif
+#ifdef ESPFC_SERIAL_SOFT_1_BLE
+  Bluetooth _bluetooth;
 #endif
 };
 
