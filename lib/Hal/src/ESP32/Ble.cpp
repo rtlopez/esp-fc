@@ -251,18 +251,17 @@ void gattsHandler(esp_gatts_cb_event_t event, esp_gatt_if_t gatts_if, esp_ble_ga
       break;
 
     case ESP_GATTS_CONNECT_EVT: {
-      if (!enabled)
-      {
-        esp_ble_gap_disconnect(param->connect.remote_bda);
-        break;
-      }
       std::memcpy(remoteBda, param->connect.remote_bda, sizeof(esp_bd_addr_t));
       connId = param->connect.conn_id;
+      connected = true;
+      if (!enabled)
+      {
+        esp_ble_gap_disconnect(remoteBda);
+        break;
+      }
       mtu = DEFAULT_MTU;
       congested = false;
-      connected = true;
       esp_ble_conn_update_params_t cp = {};
-      std::memcpy(cp.bda, param->connect.remote_bda, sizeof(esp_bd_addr_t));
       cp.min_int = 0x06; // 7.5ms
       cp.max_int = 0x18; // 30ms
       cp.latency = 0;

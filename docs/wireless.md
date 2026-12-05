@@ -34,12 +34,12 @@ In this mode you need to discover IP address granted by DHCP. In line `ST IP4` i
 ## Bluetooth LE configuration (ESP32-S3)
 
 > [!NOTE]
-> To use the BLE connection, enable the `SOFTSERIAL` feature. On ESP32-S3 the BLE link shows up as `SOFTSERIAL2` in the Ports tab, with the `MSP` function turned on by default. Unlike WiFi, BLE starts at boot and stays active. Turn off `MSP` on `SOFTSERIAL2` to disable it.
+> To use the BLE connection, enable the `SOFTSERIAL` feature. On ESP32-S3 the BLE link shows up as `SOFTSERIAL2` in the Ports tab, with the `MSP` function turned on by default. Unlike WiFi, BLE starts at boot and stays active. To disable it, clear all functions on `SOFTSERIAL2`, save and reboot.
 
 The device is visible as `ESP-FC`. You can connect to it with the Betaflight App, and also with BLE UART terminal apps, for example nRF Toolbox or Serial Bluetooth Terminal.
 
 - Desktop: use the Betaflight App in a Chromium based browser (Chrome, Edge). Choose `I can't find my Bluetooth device` from the port list, select `ESP-FC`, pair, and connect.
-- Linux: Chromium does not enable Bluetooth for web pages by default, so the `I can't find my Bluetooth device` option is not shown. Enable `chrome://flags/#enable-experimental-web-platform-features` and restart the browser. For the Chromium snap, the `bluez` interface must also be connected (`snap connections chromium`).
+- Linux: Chromium does not enable Bluetooth for web pages by default, so the `I can't find my Bluetooth device` option is not shown. Enable `chrome://flags/#enable-experimental-web-platform-features` and restart the browser. For the Chromium snap, the `bluez` interface must also be connected (`sudo snap connect chromium:bluez`, check with `snap connections chromium`).
 - Android: use the Betaflight App for Android, choose the Bluetooth port, and select `ESP-FC`.
 
 > [!TIP]
@@ -60,8 +60,6 @@ STATUS: ADVERTISING
    MTU: 23
 ```
 
-> [!NOTE]
-> ESP32-S3 firmware with Bluetooth uses a different flash layout, with less space for blackbox logs. Flash the full (merged) image when you upgrade.
 
 ## ESP-NOW control
 
