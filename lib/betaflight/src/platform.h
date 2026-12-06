@@ -21,9 +21,7 @@
 #define USE_FLASHFS
 #endif
 
-#if defined(ESP8266)
-#define ESPFC_TARGET "ESP8266"
-#elif defined(ESP32S3)
+#if defined(ESP32S3)
 #define ESPFC_TARGET "ESP32S3"
 #elif defined(ESP32S2)
 #define ESPFC_TARGET "ESP32S2"
@@ -1392,7 +1390,7 @@ void motorDisable(void);
 void motorEnable(void);
 void motorInitEscDevice(void * driver);
 
-#if defined(UNIT_TEST) || defined(ESP8266) || defined(ARCH_RP2040)
+#if defined(UNIT_TEST) || defined(ARCH_RP2040)
 void delay(unsigned long ms);
 void delayMicroseconds(unsigned int us);
 #else

@@ -37,7 +37,6 @@ jobs:
           - { name: 'esp32s2', merge: true }
           - { name: 'esp32s3', merge: true }
           - { name: 'esp32c3', merge: true }
-          - { name: 'esp8266', merge: false }
           - { name: 'rp2040',  merge: false }
           - { name: 'rp2350',  merge: false }
 

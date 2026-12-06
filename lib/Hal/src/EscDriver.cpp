@@ -5,8 +5,6 @@
 #include "ESP32/EscDriverEsp32c3.hpp"
 #elif defined(ESP32)
 #include "ESP32/EscDriverEsp32.hpp"
-#elif defined(ESP8266)
-#include "ESP8266/EscDriverEsp8266.hpp"
 #elif defined(ARCH_RP2040)
 #include "RP2040/EscDriverRP2040.hpp"
 #elif defined(UNIT_TEST)

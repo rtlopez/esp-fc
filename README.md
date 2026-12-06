@@ -84,7 +84,6 @@ After flashing, you need to configure a few things first:
  * **ESP32-C3** - experimental, limited performance, no FPU
  * **RP2350** - experimental, partially works
  * **RP2040** - experimental, limited performance, no FPU
- * **ESP8266** - obsolete, no longer developed
 
 > [!NOTE]
 > Experimental targets don't support all features and may be unstable.

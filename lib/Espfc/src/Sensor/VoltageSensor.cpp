@@ -87,13 +87,11 @@ int VoltageSensor::readVbat()
 {
 #ifdef ESPFC_ADC_VBAT
   if (_model.config.vbat.source != VBAT_SOURCE_ADC || _model.config.pin[PIN_INPUT_ADC_VBAT] == -1) return 0;
-  // wemos d1 mini has divider 3.2:1 (220k:100k)
-  // additionaly I've used divider 5.7:1 (4k7:1k)
-  // total should equals ~18.24:1, 73:4 resDiv:resMult should be ideal,
-  // but ~52:1 is real, did I miss something?
   _model.state.battery.rawVoltage = Hal::Adc::read(_model.config.pin[PIN_INPUT_ADC_VBAT]);
   float volts = _vFilterFast.update(_model.state.battery.rawVoltage * ESPFC_ADC_SCALE);
 
+  // resistor divider R1 (series, to Vbat) and R2 (to GND): vbat = vadc * (R1 + R2) / R2,
+  // set scale, resMult and resDiv so that (scale / 10) * resMult / resDiv equals that ratio
   volts *= _model.config.vbat.scale * 0.1f;
   volts *= _model.config.vbat.resMult;
   volts /= _model.config.vbat.resDiv;

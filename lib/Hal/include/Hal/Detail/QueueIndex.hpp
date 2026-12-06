@@ -93,7 +93,7 @@ using DefaultIndex = std::conditional_t<MULTI_CORE, AtomicIndex, PlainIndex>;
 
 #else
 
-// Targets without lock free atomics, eg. esp8266, esp32s2, esp32c3. All of them are single core,
+// Targets without lock free atomics, eg. esp32s2, esp32c3. All of them are single core,
 // so no synchronization is needed at all.
 static_assert(!MULTI_CORE, "multi core target without lock free atomics needs a dedicated index");
 

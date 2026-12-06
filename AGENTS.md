@@ -5,7 +5,7 @@ Guidelines for AI agents working on **Esp-FC**. Keep changes small, tested and p
 ## Project overview
 
 - Flight controller firmware, C++17, [PlatformIO](https://platformio.org/).
-- Firmware targets: `esp32`, `esp32s2`, `esp32s3`, `esp32c3`, `esp8266`, `rp2040`, `rp2350`.
+- Firmware targets: `esp32`, `esp32s2`, `esp32s3`, `esp32c3`, `rp2040`, `rp2350`.
 - `native` env is host-only and used for unit tests.
 - Arduino dependency must be isolated in `lib/Hal` (`Hal` namespace).
 - It is not allowed to include new Arduino libraries, as there is process of removing Arduino dependency.
@@ -39,8 +39,7 @@ Guidelines for AI agents working on **Esp-FC**. Keep changes small, tested and p
 4. Wire up CLI / MSP / Blackbox / telemetry only when the feature actually needs it.
 5. Add or extend unit tests for the new behaviour.
 6. Run the verification commands below before declaring the work done.
-7. ESP8266 target is legacy; features may be excluded but must build.
-8. Do not modify code in betaflight library, it is updated manually.
+7. Do not modify code in betaflight library, it is updated manually.
 
 ## Coding conventions
 
