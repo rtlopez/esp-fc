@@ -4,7 +4,7 @@
 #include <Hal/Task.hpp>
 
 #if defined(ESPFC_HAL_C_LINKAGE_ENTRY)
-// esp8266 and pico expect C-style linkage
+// pico expects C-style linkage
 extern "C" void setup();
 extern "C" void loop();
 extern "C" void setup1();

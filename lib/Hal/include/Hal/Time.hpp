@@ -5,7 +5,7 @@
 extern "C" {
 
 // forward declaration to Arduino functions
-#if defined(UNIT_TEST) || defined(ESP8266) || defined(ARCH_RP2040)
+#if defined(UNIT_TEST) || defined(ARCH_RP2040)
 void delay(unsigned long ms);
 void delayMicroseconds(unsigned int us);
 #else

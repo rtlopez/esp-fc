@@ -2,7 +2,7 @@
 
 #include <cstddef>
 
-#if defined(ESPFC_SINGLE_CORE) || defined(ESP32S2) || defined(ESP32C3) || defined(ESP8266) || defined(UNIT_TEST)
+#if defined(ESPFC_SINGLE_CORE) || defined(ESP32S2) || defined(ESP32C3) || defined(UNIT_TEST)
 #define ESPFC_HAL_CORE_COUNT 1
 #else
 #define ESPFC_HAL_CORE_COUNT 2
@@ -29,11 +29,6 @@
 
 #if defined(ARCH_RP2350)
 #define ESPFC_HAL_DSP
-#endif
-
-#if defined(ESP8266)
-#define ESPFC_HAL_ESPNOW
-#define ESPFC_HAL_C_LINKAGE_ENTRY
 #endif
 
 namespace Hal {

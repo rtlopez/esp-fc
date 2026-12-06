@@ -18,7 +18,7 @@
   License along with this library; if not, write to the Free Software
   Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 */
-#if defined(ESP32) || defined(ESP8266)
+#if defined(ESP32)
 
 #include "esp_twi.hpp"
 #include <Arduino.h>
@@ -30,14 +30,7 @@ uint16_t esp_twi_dcount = 18;
 static unsigned char esp_twi_sda, esp_twi_scl;
 static uint32_t esp_twi_clockStretchLimit;
 // clang-format off
-#if defined(ESP8266)
-  #define SDA_LOW()   (GPES = (1 << esp_twi_sda)) //Enable SDA (becomes output and since GPO is 0 for the pin, it will pull the line low)
-  #define SDA_HIGH()  (GPEC = (1 << esp_twi_sda)) //Disable SDA (becomes input and since it has pullup it will go high)
-  #define SDA_READ()  ((GPI & (1 << esp_twi_sda)) != 0)
-  #define SCL_LOW()   (GPES = (1 << esp_twi_scl))
-  #define SCL_HIGH()  (GPEC = (1 << esp_twi_scl))
-  #define SCL_READ()  ((GPI & (1 << esp_twi_scl)) != 0)
-#elif defined(ESP32C3)
+#if defined(ESP32C3)
   //#define SDA_LOW()   (GPIO.enable_w1ts.enable_w1ts = ((uint32_t) 1 << esp_twi_sda)) //Enable SDA (becomes output and since GPO is 0 for the pin, it will pull the line low)
   static inline void SDA_LOW() { GPIO.enable_w1ts.enable_w1ts = (uint32_t) 1 << esp_twi_sda; GPIO.out_w1tc.out_w1tc = (uint32_t) 1 << esp_twi_sda; }
   #define SDA_HIGH()  (GPIO.enable_w1tc.enable_w1tc = ((uint32_t) 1 << esp_twi_sda)) //Disable SDA (becomes input and since it has pullup it will go high)
@@ -94,11 +87,7 @@ static uint32_t esp_twi_clockStretchLimit;
 #define TWI_CLOCK_STRETCH_MULTIPLIER 6
 #endif
 
-#if defined(ESP32) || defined(ARCH_RP2040)
 #define TWI_PIN_MAX 32
-#else
-#define TWI_PIN_MAX 15
-#endif
 
 static unsigned int esp_twi_getDelay(unsigned int freq)
 {
@@ -192,7 +181,7 @@ static inline IRAM_ATTR unsigned int _getCycleCount()
 {
 #if defined(ESP32C3)
   return esp_cpu_get_ccount();
-#elif defined(ESP32) || defined(ESP8266)
+#elif defined(ESP32)
   unsigned int ccount = 0;
   __asm__ __volatile__("esync; rsr %0,ccount" : "=a"(ccount));
   return ccount;

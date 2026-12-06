@@ -21,7 +21,7 @@
   Modified April 2015 by Hrsto Gochkov (ficeto@ficeto.com) - alternative esp8266 support
 */
 
-#if defined(ESP32) || defined(ESP8266)
+#if defined(ESP32)
 
 #include "Hal/Detail/EspWire.hpp"
 #include "esp_twi.hpp"
