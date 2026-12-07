@@ -15,6 +15,10 @@
 #define ESPFC_SERIAL_HWCDC
 #endif
 
+#if defined(ESPFC_HAL_USB_CDC) && !defined(ESPFC_SERIAL_HWCDC)
+#include <tusb.h>
+#endif
+
 namespace {
 
 static constexpr uint32_t SERIAL_UART_PARITY_NONE = 0B00000000;
@@ -244,13 +248,30 @@ size_t FAST_CODE_ATTR SerialUsb::write(const uint8_t* c, size_t l)
 {
 #ifdef ESPFC_SERIAL_HWCDC
   usbTxPending = true;
-#endif
   return Serial.write(c, l);
+#else
+  // USBCDC::write drops all data until the host asserts DTR (tud_cdc_connected).
+  // Fill the TinyUSB TX FIFO directly, the host gets it once it polls the IN endpoint.
+  size_t sent = 0;
+  while (sent < l)
+  {
+    size_t space = tud_cdc_n_write_available(0);
+    if (!space) break;
+    size_t chunk = space < l - sent ? space : l - sent;
+    sent += tud_cdc_n_write(0, c + sent, chunk);
+  }
+  tud_cdc_n_write_flush(0);
+  return sent;
+#endif
 }
 
 int FAST_CODE_ATTR SerialUsb::availableForWrite()
 {
+#ifdef ESPFC_SERIAL_HWCDC
   return Serial.availableForWrite();
+#else
+  return tud_cdc_n_write_available(0);
+#endif
 }
 
 bool FAST_CODE_ATTR SerialUsb::isTxFifoEmpty()
