@@ -15,6 +15,10 @@
 #define ESPFC_SERIAL_HWCDC
 #endif
 
+#if defined(ESPFC_HAL_USB_CDC) && !defined(ESPFC_SERIAL_HWCDC)
+#include <tusb.h>
+#endif
+
 namespace {
 
 static constexpr uint32_t SERIAL_UART_PARITY_NONE = 0B00000000;
@@ -38,6 +42,9 @@ static Hal::SerialUsb usb;
 #ifdef ESPFC_SERIAL_HWCDC
 static constexpr int HWCDC_TX_BUFFER_SIZE = 256;
 static bool usbTxPending = false;
+#elif defined(ESPFC_HAL_USB_CDC)
+static constexpr uint32_t USB_TX_STALL_TIMEOUT_US = 10000;
+static bool usbTxStalled = false;
 #endif
 
 static Hal::SerialUart uart0(0);
@@ -117,6 +124,7 @@ static inline uint32_t targetSerialConfigFlags(const Hal::SerialDeviceConfig& co
     case SDC_SERIAL_STOP_BITS_2:  sc |= SERIAL_UART_NB_STOP_BIT_2;  break;
     case SDC_SERIAL_STOP_BITS_15: sc |= SERIAL_UART_NB_STOP_BIT_15; break;
     case SDC_SERIAL_STOP_BITS_1:  sc |= SERIAL_UART_NB_STOP_BIT_1;  break;
+    case SDC_SERIAL_STOP_BITS_0:  sc |= SERIAL_UART_NB_STOP_BIT_0;  break;
     default: break;
   }
   // clang-format on
@@ -244,13 +252,43 @@ size_t FAST_CODE_ATTR SerialUsb::write(const uint8_t* c, size_t l)
 {
 #ifdef ESPFC_SERIAL_HWCDC
   usbTxPending = true;
-#endif
   return Serial.write(c, l);
+#else
+  // USBCDC::write drops all data until the host asserts DTR (tud_cdc_connected).
+  // Fill the TinyUSB TX FIFO directly, the host gets it once it polls the IN endpoint.
+  // The FIFO is only 64 bytes, so wait for space, but give up if the host stops reading.
+  size_t sent = 0;
+  uint32_t lastProgress = micros();
+  while (sent < l && tud_mounted())
+  {
+    size_t space = tud_cdc_n_write_available(0);
+    if (space)
+    {
+      usbTxStalled = false;
+      size_t chunk = space < l - sent ? space : l - sent;
+      sent += tud_cdc_n_write(0, c + sent, chunk);
+      lastProgress = micros();
+      continue;
+    }
+    tud_cdc_n_write_flush(0);
+    if (usbTxStalled || micros() - lastProgress > USB_TX_STALL_TIMEOUT_US)
+    {
+      usbTxStalled = true;
+      break;
+    }
+  }
+  tud_cdc_n_write_flush(0);
+  return sent;
+#endif
 }
 
 int FAST_CODE_ATTR SerialUsb::availableForWrite()
 {
+#ifdef ESPFC_SERIAL_HWCDC
   return Serial.availableForWrite();
+#else
+  return tud_cdc_n_write_available(0);
+#endif
 }
 
 bool FAST_CODE_ATTR SerialUsb::isTxFifoEmpty()
