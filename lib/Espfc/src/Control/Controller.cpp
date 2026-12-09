@@ -121,7 +121,7 @@ void Controller::innerLoopRobot()
   auto& output = _model.state.output;
   auto& innerPid = _model.state.innerPid;
 
-  const float angle = std::max(abs(attitude.euler[AXIS_PITCH]), abs(attitude.euler[AXIS_ROLL]));
+  const float angle = std::max(std::fabs(attitude.euler[AXIS_PITCH]), std::fabs(attitude.euler[AXIS_ROLL]));
   const bool stabilize = angle < Utils::toRad(_model.config.level.angleLimit);
   if (stabilize)
   {
