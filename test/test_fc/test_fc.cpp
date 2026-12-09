@@ -55,6 +55,32 @@ void test_model_gyro_init_1k_188dlpf()
   TEST_ASSERT_EQUAL_INT32(250, model.state.mixer.timer.rate);
 }
 
+void test_model_begin_zero_mixer_sync_and_telemetry_interval()
+{
+  Model model;
+  model.state.gyro.clock = 1000;
+  model.config.loopSync = 2;
+  model.config.mixerSync = 0;
+  model.config.telemetryInterval = 0;
+  model.begin();
+
+  TEST_ASSERT_GREATER_OR_EQUAL_INT8(1, model.config.mixerSync);
+  TEST_ASSERT_EQUAL_INT32(0, model.config.telemetryInterval);
+  TEST_ASSERT_EQUAL_UINT32(0, model.state.telemetryTimer.interval);
+  TEST_ASSERT_EQUAL_INT32(500, model.state.mixer.timer.rate);
+}
+
+void test_model_begin_negative_telemetry_interval()
+{
+  Model model;
+  model.state.gyro.clock = 1000;
+  model.config.telemetryInterval = -5;
+  model.begin();
+
+  TEST_ASSERT_EQUAL_INT32(0, model.config.telemetryInterval);
+  TEST_ASSERT_EQUAL_UINT32(0, model.state.telemetryTimer.interval);
+}
+
 void test_model_inner_pid_init()
 {
   Model model;
@@ -583,6 +609,8 @@ int main(int argc, char** argv)
   UNITY_BEGIN();
   RUN_TEST(test_model_gyro_init_1k_256dlpf);
   RUN_TEST(test_model_gyro_init_1k_188dlpf);
+  RUN_TEST(test_model_begin_zero_mixer_sync_and_telemetry_interval);
+  RUN_TEST(test_model_begin_negative_telemetry_interval);
   RUN_TEST(test_model_inner_pid_init);
   RUN_TEST(test_model_outer_pid_init);
   RUN_TEST(test_controller_rates);

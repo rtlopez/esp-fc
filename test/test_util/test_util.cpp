@@ -168,6 +168,33 @@ void test_timer_check_not_configured()
   TEST_ASSERT_EQUAL_UINT32(0, timer.iteration);
 }
 
+void test_timer_interval_zero()
+{
+  Timer timer;
+  TEST_ASSERT_EQUAL_INT(0, timer.setInterval(0));
+  TEST_ASSERT_EQUAL_UINT32(0, timer.interval);
+  TEST_ASSERT_EQUAL_UINT32(0, timer.rate);
+  TEST_ASSERT_FALSE(timer.check(1000));
+}
+
+void test_timer_rate_zero()
+{
+  Timer timer;
+  TEST_ASSERT_EQUAL_INT(0, timer.setRate(0));
+  TEST_ASSERT_EQUAL_UINT32(0, timer.rate);
+  TEST_ASSERT_EQUAL_UINT32(0, timer.interval);
+  TEST_ASSERT_FALSE(timer.check(1000));
+}
+
+void test_timer_rate_zero_denom()
+{
+  Timer timer;
+  TEST_ASSERT_EQUAL_INT(1, timer.setRate(100, 0));
+  TEST_ASSERT_EQUAL_UINT32(100, timer.rate);
+  TEST_ASSERT_EQUAL_UINT32(1, timer.denom);
+  TEST_ASSERT_EQUAL_UINT32(10000, timer.interval);
+}
+
 void test_timer_sync_to()
 {
   When(Method(ArduinoFake(), micros)).Return(1000, 2000, 3000);
@@ -370,6 +397,9 @@ int main(int argc, char** argv)
   RUN_TEST(test_timer_update);
   RUN_TEST(test_timer_update_micros);
   RUN_TEST(test_timer_check_not_configured);
+  RUN_TEST(test_timer_interval_zero);
+  RUN_TEST(test_timer_rate_zero);
+  RUN_TEST(test_timer_rate_zero_denom);
   RUN_TEST(test_timer_sync_to);
   RUN_TEST(test_timer_sync_to_slot);
   RUN_TEST(test_timer_sync_to_no_denom);

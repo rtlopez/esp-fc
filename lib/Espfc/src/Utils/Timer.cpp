@@ -9,6 +9,11 @@ Timer::Timer(): interval(0), last(0), next(0), iteration(0), delta(0) {}
 int Timer::setInterval(uint32_t interval)
 {
   this->interval = interval;
+  if (interval == 0)
+  {
+    rate = 0;
+    return 0; // interval of 0 disables the timer
+  }
   this->rate = (1000000UL + interval / 2) / interval;
   this->denom = 1;
   this->delta = this->interval;
@@ -19,7 +24,14 @@ int Timer::setInterval(uint32_t interval)
 
 int Timer::setRate(uint32_t rate, uint32_t denom)
 {
+  if (denom == 0) denom = 1;
   this->rate = (rate + denom / 2) / denom;
+  if (this->rate == 0)
+  {
+    interval = 0;
+    this->denom = denom;
+    return 0; // rate of 0 disables the timer
+  }
   this->interval = (1000000UL + this->rate / 2) / this->rate;
   this->denom = denom;
   this->delta = this->interval;

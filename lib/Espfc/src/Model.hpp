@@ -451,6 +451,8 @@ public:
     // if(config.mag.dev != MAG_NONE || config.baro.dev != BARO_NONE) loopSyncMax /= 2;
 
     config.loopSync = std::max((int)config.loopSync, loopSyncMax);
+    config.mixerSync = std::max(config.mixerSync, (int8_t)1);
+    config.telemetryInterval = std::max<int32_t>(config.telemetryInterval, 0);
     state.loopRate = state.gyro.rate / config.loopSync;
 
     config.output.protocol = Hal::EscDriver::sanitizeProtocol(config.output.protocol);

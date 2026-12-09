@@ -298,6 +298,7 @@ void FAST_CODE_ATTR Input::updateFrameRate()
 
   input.frameTime = now;
   input.frameDelta += (((int)frameDelta - (int)input.frameDelta) >> 3); // avg * 0.125
+  input.frameDelta = std::max<uint32_t>(input.frameDelta, 1);
   input.frameRate = 1000000ul / input.frameDelta;
 
   if (_model.config.debug.mode == DEBUG_RC_SMOOTHING_RATE)

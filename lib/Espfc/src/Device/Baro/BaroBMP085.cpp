@@ -53,6 +53,7 @@ float BaroBMP085::readTemperature()
   if (ut == 0) return NAN;
 
   int32_t x1 = ((ut - (int32_t)_cal.ac6) * (int32_t)_cal.ac5) >> 15;
+  if (x1 + _cal.md == 0) return NAN;
   int32_t x2 = ((int32_t)_cal.mc << 11) / (x1 + _cal.md);
   _t_fine = x1 + x2;
   //_t_fine = (_t_fine + x1 + x2 + 1) >> 1; // avg of last two samples
@@ -79,6 +80,7 @@ float BaroBMP085::readPressure()
   x2 = ((int32_t)_cal.b1 * ((b6 * b6) >> 12)) >> 16;
   x3 = ((x1 + x2) + 2) >> 2;
   uint32_t b4 = ((uint32_t)_cal.ac4 * (uint32_t)(x3 + 32768)) >> 15;
+  if (b4 == 0) return NAN;
   uint32_t b7 = ((uint32_t)up - b3) * (uint32_t)(50000UL >> oss);
 
   int32_t p = 0;

@@ -2,6 +2,7 @@
 #include "Connect/MspParser.hpp"
 #include "Connect/MspProcessor.hpp"
 #include "MockSerialStream.hpp"
+#include "Telemetry/TelemetryCRSF.hpp"
 #include "msp/msp_protocol.h"
 #include "msp/msp_protocol_v2_common.h"
 #include <Gps.hpp>
@@ -381,6 +382,116 @@ void test_msp_cf_serial_config_hides_soft_serial_when_disabled()
   }
 }
 
+void test_msp_set_rx_map_accepts_full_payload()
+{
+  Model model;
+  const int result = processMsp(model, MSP_SET_RX_MAP, {3, 0, 1, 2, 7, 6, 5, 4});
+  TEST_ASSERT_EQUAL_INT(1, result);
+  TEST_ASSERT_EQUAL_UINT8(3, model.config.input.channel[0].map);
+  TEST_ASSERT_EQUAL_UINT8(0, model.config.input.channel[1].map);
+}
+
+void test_msp_set_rx_map_rejects_short_payload()
+{
+  Model model;
+  const auto before = model.config.input.channel[0].map;
+  const int result = processMsp(model, MSP_SET_RX_MAP, {3, 0, 1, 2});
+  TEST_ASSERT_EQUAL_INT(-1, result);
+  TEST_ASSERT_EQUAL_UINT8(before, model.config.input.channel[0].map);
+}
+
+void test_msp_set_pid_rejects_short_payload()
+{
+  Model model;
+  const auto before = model.config.pid[FC_PID_ROLL].P;
+  const int result = processMsp(model, MSP_SET_PID, {50, 50, 30});
+  TEST_ASSERT_EQUAL_INT(-1, result);
+  TEST_ASSERT_EQUAL_UINT8(before, model.config.pid[FC_PID_ROLL].P);
+}
+
+void test_msp_set_mode_range_rejects_short_payload()
+{
+  Model model;
+  const auto before = model.config.conditions[0];
+  const int result = processMsp(model, MSP_SET_MODE_RANGE, {0, MODE_ARMED});
+  TEST_ASSERT_EQUAL_INT(-1, result);
+  TEST_ASSERT_EQUAL_UINT8(before.id, model.config.conditions[0].id);
+}
+
+void test_msp_set_motor_accepts_partial_payload()
+{
+  Model model;
+  model.state.output.disarmed[2] = 1000;
+  const int result = processMsp(model, MSP_SET_MOTOR, {0x4c, 0x04, 0xb0, 0x04}); // 1100, 1200
+  TEST_ASSERT_EQUAL_INT(1, result);
+  TEST_ASSERT_EQUAL_INT16(1100, model.state.output.disarmed[0]);
+  TEST_ASSERT_EQUAL_INT16(1200, model.state.output.disarmed[1]);
+  TEST_ASSERT_EQUAL_INT16(1000, model.state.output.disarmed[2]);
+}
+
+void test_msp_set_motor_rejects_empty_payload()
+{
+  Model model;
+  model.state.output.disarmed[0] = 1000;
+  const int result = processMsp(model, MSP_SET_MOTOR, {0x4c});
+  TEST_ASSERT_EQUAL_INT(-1, result);
+  TEST_ASSERT_EQUAL_INT16(1000, model.state.output.disarmed[0]);
+}
+
+void test_msp_set_arming_config_accepts_legacy_payload()
+{
+  Model model;
+  const int result = processMsp(model, MSP_SET_ARMING_CONFIG, {5, 0, 30});
+  TEST_ASSERT_EQUAL_INT(1, result);
+  TEST_ASSERT_EQUAL_UINT8(30, model.config.arming.smallAngle);
+}
+
+void test_msp_set_rc_deadband_rejects_short_payload()
+{
+  Model model;
+  model.config.input.deadband = 3;
+  const int result = processMsp(model, MSP_SET_RC_DEADBAND, {10, 0, 0, 0});
+  TEST_ASSERT_EQUAL_INT(-1, result);
+  TEST_ASSERT_EQUAL_UINT8(3, model.config.input.deadband);
+}
+
+void test_msp_set_rx_config_rejects_short_payload()
+{
+  Model model;
+  const auto before = model.config.input.maxCheck;
+  const int result = processMsp(model, MSP_SET_RX_CONFIG, {0, 0xd0, 0x07, 0xdc, 0x05});
+  TEST_ASSERT_EQUAL_INT(-1, result);
+  TEST_ASSERT_EQUAL_INT16(before, model.config.input.maxCheck);
+}
+
+void test_msp_set_vtx_config_rejects_short_payload()
+{
+  Model model;
+  const auto before = model.config.vtx.band;
+  const int result = processMsp(model, MSP_SET_VTX_CONFIG, {1});
+  TEST_ASSERT_EQUAL_INT(-1, result);
+  TEST_ASSERT_EQUAL_UINT8(before, model.config.vtx.band);
+}
+
+void test_telemetry_crsf_send_msp_oversized_response()
+{
+  Model model;
+  Telemetry::TelemetryCRSF tlm(model);
+  MspResponse resp;
+  resp.version = MSP_V1;
+  resp.cmd = MSP_API_VERSION;
+  resp.result = 0;
+  for (size_t i = 0; i < 236; i++) // serialized 242 bytes, 238 bytes to send, more than 4 * 57 chunks
+  {
+    resp.writeU8(i & 0xff);
+  }
+  MockSerialStream serial;
+  const int iters = tlm.sendMsp(serial, resp, Rc::CRSF_ADDRESS_RADIO_TRANSMITTER);
+
+  TEST_ASSERT_EQUAL_INT(5, iters);                         // ceil(238 / 57)
+  TEST_ASSERT_EQUAL_size_t(4 * 64 + 17, serial.data.size()); // 4 full frames + last frame (15 + addr + len)
+}
+
 int main(int argc, char** argv)
 {
   UNITY_BEGIN();
@@ -394,6 +505,17 @@ int main(int argc, char** argv)
   RUN_TEST(test_msp_cf_serial_config_reports_soft_serial_when_enabled);
   RUN_TEST(test_msp_build_info_reports_capabilities);
   RUN_TEST(test_msp_cf_serial_config_hides_soft_serial_when_disabled);
+  RUN_TEST(test_msp_set_rx_map_accepts_full_payload);
+  RUN_TEST(test_msp_set_rx_map_rejects_short_payload);
+  RUN_TEST(test_msp_set_pid_rejects_short_payload);
+  RUN_TEST(test_msp_set_mode_range_rejects_short_payload);
+  RUN_TEST(test_msp_set_motor_accepts_partial_payload);
+  RUN_TEST(test_msp_set_motor_rejects_empty_payload);
+  RUN_TEST(test_msp_set_arming_config_accepts_legacy_payload);
+  RUN_TEST(test_msp_set_rc_deadband_rejects_short_payload);
+  RUN_TEST(test_msp_set_rx_config_rejects_short_payload);
+  RUN_TEST(test_msp_set_vtx_config_rejects_short_payload);
+  RUN_TEST(test_telemetry_crsf_send_msp_oversized_response);
   RUN_TEST(test_msp_message_append_bounds);
   RUN_TEST(test_msp_message_read_bounds);
   RUN_TEST(test_msp_response_write_bounds);

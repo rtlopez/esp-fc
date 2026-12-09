@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <cstring>
 #include <tuple>
 
 namespace Espfc::Sensor {
@@ -677,7 +678,9 @@ void GpsSensor::calculateHomeVector() const
 
 void GpsSensor::handleCfgValGet() const
 {
-  const uint32_t key = *(reinterpret_cast<const uint32_t*>(_ubxMsg.payload) + sizeof(Gps::UbxCfgValsetHeader));
+  if (_ubxMsg.length < sizeof(Gps::UbxCfgValsetHeader) + sizeof(uint32_t)) return;
+  uint32_t key = 0;
+  std::memcpy(&key, _ubxMsg.payload + sizeof(Gps::UbxCfgValsetHeader), sizeof(key));
   if (key == Gps::CFG_SIGNAL_GPS_L5)
   {
     _model.state.gps.support.gpsL5 = true;
@@ -687,6 +690,7 @@ void GpsSensor::handleCfgValGet() const
 
 void GpsSensor::handleNavPvt() const
 {
+  if (_ubxMsg.length < sizeof(Gps::UbxNavPvt92)) return;
   const auto& m = *_ubxMsg.getAs<Gps::UbxNavPvt92>();
 
   _model.state.gps.fix = m.fixType == 3 && m.flags.gnssFixOk;
@@ -739,11 +743,14 @@ void GpsSensor::handleNavPvt() const
 
 void GpsSensor::handleNavSat() const
 {
+  constexpr size_t headerSize = offsetof(Gps::UbxNavSat, sats);
+  if (_ubxMsg.length < headerSize) return;
   const auto& m = *_ubxMsg.getAs<Gps::UbxNavSat>();
-  _model.state.gps.numCh = std::min<size_t>(m.numSvs, SAT_MAX);
+  const size_t numSvs = std::min<size_t>(m.numSvs, (_ubxMsg.length - headerSize) / sizeof(m.sats[0]));
+  _model.state.gps.numCh = std::min<size_t>(numSvs, SAT_MAX);
   for (uint8_t i = 0; i < SAT_MAX; i++)
   {
-    if (i < m.numSvs)
+    if (i < numSvs)
     {
       _model.state.gps.svinfo[i].id = m.sats[i].svId;
       _model.state.gps.svinfo[i].gnssId = m.sats[i].gnssId;
@@ -759,6 +766,7 @@ void GpsSensor::handleNavSat() const
 
 void GpsSensor::handleVersion() const
 {
+  if (_ubxMsg.length < 40) return;
   const char* payload = (const char*)_ubxMsg.payload;
 
   _model.logger.info().log("GPS VER").logln(payload);
