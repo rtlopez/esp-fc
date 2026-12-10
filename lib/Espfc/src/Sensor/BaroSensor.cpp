@@ -1,9 +1,10 @@
 #include "Sensor/BaroSensor.hpp"
 #include "Hal/Time.hpp"
+#include <cmath>
 
 namespace Espfc::Sensor {
 
-BaroSensor::BaroSensor(Model& model): _model(model), _state(BARO_STATE_INIT), _counter(0) {}
+BaroSensor::BaroSensor(Model& model): _model(model), _baro(nullptr), _state(BARO_STATE_INIT), _wait(0), _counter(0) {}
 
 int BaroSensor::begin()
 {
@@ -85,8 +86,7 @@ int BaroSensor::read()
       _counter = 1;
       return 1;
     case BARO_STATE_PRESS_GET:
-      readPressure();
-      updateAltitude();
+      if (readPressure()) updateAltitude();
       if (--_counter > 0)
       {
         _baro->setMode(BARO_MODE_PRESS);
@@ -109,16 +109,40 @@ int BaroSensor::read()
   return 0;
 }
 
-void BaroSensor::readTemperature()
+bool BaroSensor::readTemperature()
 {
-  float temp = _model.state.baro.temperatureRaw = _baro->readTemperature();
-  _model.state.baro.temperature = _temperatureFilter.update(temp);
+  auto& baro = _model.state.baro;
+  float temp = _baro->readTemperature();
+  if (std::isnan(temp))
+  {
+    if (!_hasTemperature) return false;
+    temp = baro.temperatureRaw; // hold last valid sample
+  }
+  else
+  {
+    _hasTemperature = true;
+    baro.temperatureRaw = temp;
+  }
+  baro.temperature = _temperatureFilter.update(temp);
+  return true;
 }
 
-void BaroSensor::readPressure()
+bool BaroSensor::readPressure()
 {
-  float press = _model.state.baro.pressureRaw = _baro->readPressure();
-  _model.state.baro.pressure = _pressureFilter.update(press);
+  auto& baro = _model.state.baro;
+  float press = _baro->readPressure();
+  if (std::isnan(press))
+  {
+    if (!_hasPressure) return false;
+    press = baro.pressureRaw; // hold last valid sample
+  }
+  else
+  {
+    _hasPressure = true;
+    baro.pressureRaw = press;
+  }
+  baro.pressure = _pressureFilter.update(press);
+  return true;
 }
 
 void BaroSensor::updateAltitude()

@@ -25,8 +25,8 @@ public:
   int reload(ModelChangeEvent event);
 
 private:
-  void readTemperature();
-  void readPressure();
+  bool readTemperature();
+  bool readPressure();
   void updateAltitude();
 
   Model& _model;
@@ -40,6 +40,8 @@ private:
   int32_t _counter;
   float _biasAlpha;
   bool _first{true};
+  bool _hasTemperature{false};
+  bool _hasPressure{false};
 };
 
 } // namespace Espfc::Sensor

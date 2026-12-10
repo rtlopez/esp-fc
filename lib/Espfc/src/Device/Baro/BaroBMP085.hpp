@@ -35,9 +35,9 @@ public:
   bool testConnection() final;
 
 protected:
-  int8_t _mode;
-  int32_t _t_fine;
-  CalibrationData _cal;
+  int8_t _mode = 0;
+  int32_t _t_fine = 0;
+  CalibrationData _cal{};
 };
 
 } // namespace Espfc::Device::Baro

@@ -2,7 +2,9 @@
 #include "Connect/MspParser.hpp"
 #include "Connect/MspProcessor.hpp"
 #include "MockSerialStream.hpp"
+#include "Telemetry/TelemetryCRSF.hpp"
 #include "msp/msp_protocol.h"
+#include "msp/msp_protocol_v2_betaflight.h"
 #include "msp/msp_protocol_v2_common.h"
 #include <Gps.hpp>
 #include <Hal/Gpio.hpp>
@@ -381,6 +383,252 @@ void test_msp_cf_serial_config_hides_soft_serial_when_disabled()
   }
 }
 
+void test_msp_set_rx_map_accepts_full_payload()
+{
+  Model model;
+  const int result = processMsp(model, MSP_SET_RX_MAP, {3, 0, 1, 2, 7, 6, 5, 4});
+  TEST_ASSERT_EQUAL_INT(1, result);
+  TEST_ASSERT_EQUAL_UINT8(3, model.config.input.channel[0].map);
+  TEST_ASSERT_EQUAL_UINT8(0, model.config.input.channel[1].map);
+}
+
+void test_msp_set_rx_map_rejects_short_payload()
+{
+  Model model;
+  const auto before = model.config.input.channel[0].map;
+  const int result = processMsp(model, MSP_SET_RX_MAP, {3, 0, 1, 2});
+  TEST_ASSERT_EQUAL_INT(-1, result);
+  TEST_ASSERT_EQUAL_UINT8(before, model.config.input.channel[0].map);
+}
+
+void test_msp_set_pid_rejects_short_payload()
+{
+  Model model;
+  const auto before = model.config.pid[FC_PID_ROLL].P;
+  const int result = processMsp(model, MSP_SET_PID, {50, 50, 30});
+  TEST_ASSERT_EQUAL_INT(-1, result);
+  TEST_ASSERT_EQUAL_UINT8(before, model.config.pid[FC_PID_ROLL].P);
+}
+
+void test_msp_set_mode_range_rejects_short_payload()
+{
+  Model model;
+  const auto before = model.config.conditions[0];
+  const int result = processMsp(model, MSP_SET_MODE_RANGE, {0, MODE_ARMED});
+  TEST_ASSERT_EQUAL_INT(-1, result);
+  TEST_ASSERT_EQUAL_UINT8(before.id, model.config.conditions[0].id);
+}
+
+void test_msp_set_motor_accepts_partial_payload()
+{
+  Model model;
+  model.state.output.disarmed[2] = 1000;
+  const int result = processMsp(model, MSP_SET_MOTOR, {0x4c, 0x04, 0xb0, 0x04}); // 1100, 1200
+  TEST_ASSERT_EQUAL_INT(1, result);
+  TEST_ASSERT_EQUAL_INT16(1100, model.state.output.disarmed[0]);
+  TEST_ASSERT_EQUAL_INT16(1200, model.state.output.disarmed[1]);
+  TEST_ASSERT_EQUAL_INT16(1000, model.state.output.disarmed[2]);
+}
+
+void test_msp_set_motor_rejects_empty_payload()
+{
+  Model model;
+  model.state.output.disarmed[0] = 1000;
+  const int result = processMsp(model, MSP_SET_MOTOR, {0x4c});
+  TEST_ASSERT_EQUAL_INT(-1, result);
+  TEST_ASSERT_EQUAL_INT16(1000, model.state.output.disarmed[0]);
+}
+
+void test_msp_set_arming_config_accepts_legacy_payload()
+{
+  Model model;
+  const int result = processMsp(model, MSP_SET_ARMING_CONFIG, {5, 0, 30});
+  TEST_ASSERT_EQUAL_INT(1, result);
+  TEST_ASSERT_EQUAL_UINT8(30, model.config.arming.smallAngle);
+}
+
+void test_msp_set_rc_deadband_rejects_short_payload()
+{
+  Model model;
+  model.config.input.deadband = 3;
+  const int result = processMsp(model, MSP_SET_RC_DEADBAND, {10, 0, 0, 0});
+  TEST_ASSERT_EQUAL_INT(-1, result);
+  TEST_ASSERT_EQUAL_UINT8(3, model.config.input.deadband);
+}
+
+void test_msp_set_rx_config_rejects_short_payload()
+{
+  Model model;
+  const auto before = model.config.input.maxCheck;
+  const int result = processMsp(model, MSP_SET_RX_CONFIG, {0, 0xd0, 0x07, 0xdc, 0x05});
+  TEST_ASSERT_EQUAL_INT(-1, result);
+  TEST_ASSERT_EQUAL_INT16(before, model.config.input.maxCheck);
+}
+
+void test_msp_set_battery_config_payload_size()
+{
+  Model model;
+  model.config.ibat.source = IBAT_SOURCE_ADC;
+  TEST_ASSERT_EQUAL_INT(-1, processMsp(model, MSP_SET_BATTERY_CONFIG, {34, 42, 35, 0, 0, 1}));
+  TEST_ASSERT_EQUAL_INT(IBAT_SOURCE_ADC, model.config.ibat.source);
+  TEST_ASSERT_EQUAL_INT(1, processMsp(model, MSP_SET_BATTERY_CONFIG, {34, 42, 35, 0, 0, 1, 0}));
+  TEST_ASSERT_EQUAL_INT(IBAT_SOURCE_NONE, model.config.ibat.source);
+}
+
+void test_msp_set_rx_config_accepts_mandatory_prefix()
+{
+  Model model;
+  // provider, maxcheck 1800, midrc 1500, mincheck 1100, spektrum bind, min 885, max 2115
+  const int result =
+      processMsp(model, MSP_SET_RX_CONFIG, {2, 0x08, 0x07, 0xdc, 0x05, 0x4c, 0x04, 0, 0x75, 0x03, 0x43, 0x08});
+  TEST_ASSERT_EQUAL_INT(1, result);
+  TEST_ASSERT_EQUAL_INT16(1800, model.config.input.maxCheck);
+  TEST_ASSERT_EQUAL_INT16(1100, model.config.input.minCheck);
+}
+
+void test_msp_set_servo_configuration_payload_size()
+{
+  Model model;
+  const auto before = model.config.output.channel[0].min;
+  const std::vector<uint8_t> full = {0, 0x40, 0x06, 0x4c, 0x04, 0xdc, 0x05, 100, 0xff, 0, 0, 0, 0};
+  const std::vector<uint8_t> shortPayload(full.begin(), full.end() - 1);
+  TEST_ASSERT_EQUAL_INT(-1, processMsp(model, MSP_SET_SERVO_CONFIGURATION, shortPayload));
+  TEST_ASSERT_EQUAL_INT16(before, model.config.output.channel[0].min);
+  TEST_ASSERT_EQUAL_INT(1, processMsp(model, MSP_SET_SERVO_CONFIGURATION, full));
+  TEST_ASSERT_EQUAL_INT16(1600, model.config.output.channel[0].min);
+  TEST_ASSERT_EQUAL_INT16(1100, model.config.output.channel[0].max);
+  TEST_ASSERT_EQUAL_INT16(1500, model.config.output.channel[0].neutral);
+}
+
+void test_msp_set_vtx_config_rejects_short_payload()
+{
+  Model model;
+  const auto before = model.config.vtx.band;
+  const int result = processMsp(model, MSP_SET_VTX_CONFIG, {1});
+  TEST_ASSERT_EQUAL_INT(-1, result);
+  TEST_ASSERT_EQUAL_UINT8(before, model.config.vtx.band);
+}
+
+struct MspMinSize
+{
+  uint16_t cmd;
+  size_t size;
+};
+
+static const MspMinSize MSP_MIN_SIZES[] = {
+    {MSP_SET_FEATURE_CONFIG, 4},
+    {MSP_SET_VOLTAGE_METER_CONFIG, 4},
+    {MSP_SET_CURRENT_METER_CONFIG, 5},
+    {MSP_SET_ACC_TRIM, 4},
+    {MSP_SET_MIXER_CONFIG, 2},
+    {MSP_SET_SENSOR_CONFIG, 3},
+    {MSP_SET_SENSOR_ALIGNMENT, 3},
+    {MSP_SET_BEEPER_CONFIG, 4},
+    {MSP_SET_BOARD_ALIGNMENT_CONFIG, 6},
+    {MSP_SET_RSSI_CONFIG, 1},
+    {MSP_SET_MOTOR_CONFIG, 6},
+    {MSP_SET_FAILSAFE_CONFIG, 8},
+    {MSP_SET_RXFAIL_CONFIG, 4},
+    {MSP_SET_ADVANCED_CONFIG, 6},
+    {MSP_SET_COMPASS_CONFIG, 2},
+    {MSP_SET_FILTER_CONFIG, 5},
+    {MSP_SET_PID_ADVANCED, 17},
+    {MSP_SET_SIMPLIFIED_TUNING, 53},
+    {MSP_CALCULATE_SIMPLIFIED_PID, 17},
+    {MSP_CALCULATE_SIMPLIFIED_GYRO, 18},
+    {MSP_CALCULATE_SIMPLIFIED_DTERM, 18},
+    {MSP_SET_ARMING_DISABLED, 1},
+    {MSP_SET_GPS_CONFIG, 4},
+};
+
+void test_msp_set_commands_reject_payload_shorter_than_minimum()
+{
+  for (const auto& c : MSP_MIN_SIZES)
+  {
+    Model model;
+    const std::vector<uint8_t> payload(c.size - 1, 0);
+    TEST_ASSERT_EQUAL_INT_MESSAGE(-1, processMsp(model, c.cmd, payload), "short payload accepted");
+  }
+}
+
+void test_msp_set_commands_accept_minimum_payload()
+{
+  for (const auto& c : MSP_MIN_SIZES)
+  {
+    Model model;
+    const std::vector<uint8_t> payload(c.size, 0);
+    TEST_ASSERT_EQUAL_INT_MESSAGE(1, processMsp(model, c.cmd, payload), "minimum payload rejected");
+  }
+}
+
+void test_msp_set_blackbox_config_full_payload()
+{
+  Model model;
+  TEST_ASSERT_EQUAL_INT(1, processMsp(model, MSP_SET_BLACKBOX_CONFIG, {3, 1, 1, 0, 0, 2}));
+  TEST_ASSERT_EQUAL_UINT8(3, model.config.blackbox.dev);
+  TEST_ASSERT_EQUAL_UINT8(2, model.config.blackbox.pDenom);
+}
+
+void test_msp_set_blackbox_config_short_payload()
+{
+  Model model;
+  const auto before = model.config.blackbox.dev;
+  TEST_ASSERT_EQUAL_INT(-1, processMsp(model, MSP_SET_BLACKBOX_CONFIG, {3, 1}));
+  TEST_ASSERT_EQUAL_UINT8(before, model.config.blackbox.dev);
+}
+
+void test_msp_set_blackbox_config_zero_rate_denom_rejected()
+{
+  Model model;
+  const auto before = model.config.blackbox.dev;
+  TEST_ASSERT_EQUAL_INT(-1, processMsp(model, MSP_SET_BLACKBOX_CONFIG, {3, 1, 0}));
+  TEST_ASSERT_EQUAL_UINT8(before, model.config.blackbox.dev);
+}
+
+void test_msp_set_blackbox_config_zero_p_ratio_rejected()
+{
+  Model model;
+  const auto before = model.config.blackbox.dev;
+  TEST_ASSERT_EQUAL_INT(-1, processMsp(model, MSP_SET_BLACKBOX_CONFIG, {3, 1, 1, 0, 0}));
+  TEST_ASSERT_EQUAL_UINT8(before, model.config.blackbox.dev);
+}
+
+void test_msp2_set_text_craft_name()
+{
+  Model model;
+  TEST_ASSERT_EQUAL_INT(1, processMsp(model, MSP2_SET_TEXT, {MSP2TEXT_CRAFT_NAME, 3, 'a', 'b', 'c'}));
+  TEST_ASSERT_EQUAL_STRING("abc", model.config.modelName);
+}
+
+void test_msp2_set_text_rejects_short_payload()
+{
+  Model model;
+  model.config.modelName[0] = 'x';
+  model.config.modelName[1] = 0;
+  TEST_ASSERT_EQUAL_INT(-1, processMsp(model, MSP2_SET_TEXT, {MSP2TEXT_CRAFT_NAME}));
+  TEST_ASSERT_EQUAL_INT(-1, processMsp(model, MSP2_SET_TEXT, {MSP2TEXT_CRAFT_NAME, 3, 'a'}));
+  TEST_ASSERT_EQUAL_STRING("x", model.config.modelName);
+}
+
+void test_telemetry_crsf_send_msp_oversized_response()
+{
+  Model model;
+  Telemetry::TelemetryCRSF tlm(model);
+  MspResponse resp;
+  resp.version = MSP_V1;
+  resp.cmd = MSP_API_VERSION;
+  resp.result = 0;
+  for (size_t i = 0; i < 236; i++) // serialized 242 bytes, 238 bytes to send, more than 4 * 57 chunks
+  {
+    resp.writeU8(i & 0xff);
+  }
+  MockSerialStream serial;
+  const int iters = tlm.sendMsp(serial, resp, Rc::CRSF_ADDRESS_RADIO_TRANSMITTER);
+
+  TEST_ASSERT_EQUAL_INT(5, iters);                         // ceil(238 / 57)
+  TEST_ASSERT_EQUAL_size_t(4 * 64 + 17, serial.data.size()); // 4 full frames + last frame (15 + addr + len)
+}
+
 int main(int argc, char** argv)
 {
   UNITY_BEGIN();
@@ -394,6 +642,28 @@ int main(int argc, char** argv)
   RUN_TEST(test_msp_cf_serial_config_reports_soft_serial_when_enabled);
   RUN_TEST(test_msp_build_info_reports_capabilities);
   RUN_TEST(test_msp_cf_serial_config_hides_soft_serial_when_disabled);
+  RUN_TEST(test_msp_set_rx_map_accepts_full_payload);
+  RUN_TEST(test_msp_set_rx_map_rejects_short_payload);
+  RUN_TEST(test_msp_set_pid_rejects_short_payload);
+  RUN_TEST(test_msp_set_mode_range_rejects_short_payload);
+  RUN_TEST(test_msp_set_motor_accepts_partial_payload);
+  RUN_TEST(test_msp_set_motor_rejects_empty_payload);
+  RUN_TEST(test_msp_set_arming_config_accepts_legacy_payload);
+  RUN_TEST(test_msp_set_rc_deadband_rejects_short_payload);
+  RUN_TEST(test_msp_set_rx_config_rejects_short_payload);
+  RUN_TEST(test_msp_set_battery_config_payload_size);
+  RUN_TEST(test_msp_set_rx_config_accepts_mandatory_prefix);
+  RUN_TEST(test_msp_set_servo_configuration_payload_size);
+  RUN_TEST(test_msp_set_vtx_config_rejects_short_payload);
+  RUN_TEST(test_msp_set_commands_reject_payload_shorter_than_minimum);
+  RUN_TEST(test_msp_set_commands_accept_minimum_payload);
+  RUN_TEST(test_msp_set_blackbox_config_full_payload);
+  RUN_TEST(test_msp_set_blackbox_config_short_payload);
+  RUN_TEST(test_msp_set_blackbox_config_zero_rate_denom_rejected);
+  RUN_TEST(test_msp_set_blackbox_config_zero_p_ratio_rejected);
+  RUN_TEST(test_msp2_set_text_craft_name);
+  RUN_TEST(test_msp2_set_text_rejects_short_payload);
+  RUN_TEST(test_telemetry_crsf_send_msp_oversized_response);
   RUN_TEST(test_msp_message_append_bounds);
   RUN_TEST(test_msp_message_read_bounds);
   RUN_TEST(test_msp_response_write_bounds);

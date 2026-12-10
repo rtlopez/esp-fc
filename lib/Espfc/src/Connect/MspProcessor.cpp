@@ -108,6 +108,13 @@ static uint8_t fromAccHw(uint8_t dev)
   return dev;
 }
 
+static bool hasPayload(const Espfc::Connect::MspMessage& m, Espfc::Connect::MspResponse& r, int size)
+{
+  if (m.remain() >= size) return true;
+  r.result = -1;
+  return false;
+}
+
 } // namespace
 
 namespace Espfc::Connect {
@@ -289,8 +296,10 @@ void MspProcessor::processCommand(MspMessage& m, MspResponse& r, Stream::ReadWri
     }
 
     case MSP2_SET_TEXT: {
+      if (!hasPayload(m, r, 2)) break;
       const uint8_t textType = m.readU8();
       const uint8_t textLength = m.readU8();
+      if (!hasPayload(m, r, textLength)) break;
       if (textType == MSP2TEXT_CRAFT_NAME)
       {
         std::fill_n(&_model.config.modelName[0], MODEL_NAME_LEN + 1, 0);
@@ -343,6 +352,7 @@ void MspProcessor::processCommand(MspMessage& m, MspResponse& r, Stream::ReadWri
       break;
 
     case MSP_SET_MODE_RANGE: {
+      if (!hasPayload(m, r, 5)) break;
       size_t i = m.readU8();
       if (i < ACTUATOR_CONDITIONS)
       {
@@ -376,6 +386,7 @@ void MspProcessor::processCommand(MspMessage& m, MspResponse& r, Stream::ReadWri
       break;
 
     case MSP_SET_FEATURE_CONFIG:
+      if (!hasPayload(m, r, 4)) break;
       _model.config.featureMask = m.readU32();
       _model.reload();
       _model.setRebootRequired();
@@ -394,6 +405,7 @@ void MspProcessor::processCommand(MspMessage& m, MspResponse& r, Stream::ReadWri
       break;
 
     case MSP_SET_BATTERY_CONFIG:
+      if (!hasPayload(m, r, 7)) break;
       m.readU8();                                           // vbatmincellvoltage
       m.readU8();                                           // vbatmaxcellvoltage
       _model.config.vbat.cellWarning = m.readU8() * 10;     // vbatwarningcellvoltage
@@ -455,6 +467,7 @@ void MspProcessor::processCommand(MspMessage& m, MspResponse& r, Stream::ReadWri
       break;
 
     case MSP_SET_VOLTAGE_METER_CONFIG: {
+      if (!hasPayload(m, r, 4)) break;
       int id = m.readU8();
       if (id == 10 + 0) // id (10-19 vbat adc, allow only 10)
       {
@@ -478,6 +491,7 @@ void MspProcessor::processCommand(MspMessage& m, MspResponse& r, Stream::ReadWri
       break;
 
     case MSP_SET_CURRENT_METER_CONFIG: {
+      if (!hasPayload(m, r, 5)) break;
       int id = m.readU8();
       if (id == 10 + 0) // id (10-19 ibat adc, allow only 10)
       {
@@ -545,6 +559,7 @@ void MspProcessor::processCommand(MspMessage& m, MspResponse& r, Stream::ReadWri
       break;
 
     case MSP_SET_ACC_TRIM:
+      if (!hasPayload(m, r, 4)) break;
       _model.config.accel.trim[0] = std::clamp<int16_t>(m.readU16(), -300, 300); // pitch
       _model.config.accel.trim[1] = std::clamp<int16_t>(m.readU16(), -300, 300); // roll
       _model.notifyConfigChange(ModelChangeEvent::MODEL_CHANGE_ACCEL);
@@ -556,6 +571,7 @@ void MspProcessor::processCommand(MspMessage& m, MspResponse& r, Stream::ReadWri
       break;
 
     case MSP_SET_MIXER_CONFIG:
+      if (!hasPayload(m, r, 2)) break;
       _model.config.mixer.type = m.readU8();       // mixerMode, QUAD_X
       _model.config.mixer.yawReverse = m.readU8(); // yaw_motors_reversed
       break;
@@ -570,6 +586,7 @@ void MspProcessor::processCommand(MspMessage& m, MspResponse& r, Stream::ReadWri
       break;
 
     case MSP_SET_SENSOR_CONFIG:
+      if (!hasPayload(m, r, 3)) break;
       _model.config.accel.dev = fromAccHw(m.readU8()); // 3 acc mpu6050
       _model.config.baro.dev = m.readU8();             // 2 baro bmp085
       _model.config.mag.dev = m.readU8();              // 3 mag hmc5883l
@@ -617,6 +634,7 @@ void MspProcessor::processCommand(MspMessage& m, MspResponse& r, Stream::ReadWri
       break;
 
     case MSP_SET_SENSOR_ALIGNMENT: {
+      if (!hasPayload(m, r, 3)) break;
       uint8_t gyroAlign = m.readU8();       // gyro align
       m.readU8();                           // discard deprecated acc align
       _model.config.mag.align = m.readU8(); // mag align
@@ -749,10 +767,11 @@ void MspProcessor::processCommand(MspMessage& m, MspResponse& r, Stream::ReadWri
       break;
 
     case MSP_SET_BLACKBOX_CONFIG:
+      if (!hasPayload(m, r, 3)) break;
       // Don't allow config to be updated while Blackbox is logging
       if (blackboxMayEditConfig())
       {
-        _model.config.blackbox.dev = m.readU8();
+        const uint8_t dev = m.readU8();
         const int rateNum = m.readU8();   // was rate_num
         const int rateDenom = m.readU8(); // was rate_denom
         uint16_t pRatio = 0;
@@ -764,11 +783,23 @@ void MspProcessor::processCommand(MspMessage& m, MspResponse& r, Stream::ReadWri
         else
         {
           // p_denom not specified in MSP, so calculate it from old rateNum and rateDenom
+          if (rateDenom == 0)
+          {
+            r.result = -1;
+            break;
+          }
           pRatio = blackboxCalculatePDenom(rateNum, rateDenom);
         }
+        const bool hasSampleRate = m.remain() >= 1;
+        if (!hasSampleRate && pRatio == 0)
+        {
+          r.result = -1;
+          break;
+        }
+        _model.config.blackbox.dev = dev;
 
         // 1.44
-        if (m.remain() >= 1)
+        if (hasSampleRate)
         {
           // sample_rate specified, so use it directly
           _model.config.blackbox.pDenom = m.readU8();
@@ -815,6 +846,7 @@ void MspProcessor::processCommand(MspMessage& m, MspResponse& r, Stream::ReadWri
       break;
 
     case MSP_SET_BEEPER_CONFIG:
+      if (!hasPayload(m, r, 4)) break;
       _model.config.buzzer.beeperMask = ~m.readU32(); // beeper mask
       break;
 
@@ -825,6 +857,7 @@ void MspProcessor::processCommand(MspMessage& m, MspResponse& r, Stream::ReadWri
       break;
 
     case MSP_SET_BOARD_ALIGNMENT_CONFIG:
+      if (!hasPayload(m, r, 6)) break;
       _model.config.boardAlignment[0] = m.readU16();
       _model.config.boardAlignment[1] = m.readU16();
       _model.config.boardAlignment[2] = m.readU16();
@@ -839,6 +872,7 @@ void MspProcessor::processCommand(MspMessage& m, MspResponse& r, Stream::ReadWri
       break;
 
     case MSP_SET_RX_MAP:
+      if (!hasPayload(m, r, 8)) break;
       for (size_t i = 0; i < 8; i++)
       {
         const uint8_t map = m.readU8();
@@ -851,6 +885,7 @@ void MspProcessor::processCommand(MspMessage& m, MspResponse& r, Stream::ReadWri
       break;
 
     case MSP_SET_RSSI_CONFIG:
+      if (!hasPayload(m, r, 1)) break;
       _model.config.input.rssiChannel = m.readU8();
       break;
 
@@ -866,6 +901,7 @@ void MspProcessor::processCommand(MspMessage& m, MspResponse& r, Stream::ReadWri
       break;
 
     case MSP_SET_MOTOR_CONFIG:
+      if (!hasPayload(m, r, 6)) break;
       m.readU16();                                    // minthrottle (dropped in 1.46)
       _model.config.output.maxThrottle = m.readU16(); // maxthrottle
       _model.config.output.minCommand = m.readU16();  // mincommand
@@ -897,6 +933,7 @@ void MspProcessor::processCommand(MspMessage& m, MspResponse& r, Stream::ReadWri
       break;
 
     case MSP_SET_ARMING_CONFIG:
+      if (!hasPayload(m, r, 3)) break;
       m.readU8();                                                           // auto_disarm delay
       m.readU8();                                                           // disarm kill switch
       _model.config.arming.smallAngle = std::min<uint8_t>(180, m.readU8()); // small angle
@@ -911,6 +948,7 @@ void MspProcessor::processCommand(MspMessage& m, MspResponse& r, Stream::ReadWri
       break;
 
     case MSP_SET_RC_DEADBAND:
+      if (!hasPayload(m, r, 5)) break;
       _model.config.input.deadband = m.readU8();
       m.readU8();  // yaw deadband
       m.readU8();  // pos hod deadband
@@ -953,6 +991,7 @@ void MspProcessor::processCommand(MspMessage& m, MspResponse& r, Stream::ReadWri
       break;
 
     case MSP_SET_RX_CONFIG:
+      if (!hasPayload(m, r, 12)) break;
       _model.config.input.serialRxProvider = m.readU8(); // serialrx_provider
       _model.config.input.maxCheck = m.readU16();        // maxcheck
       _model.config.input.midRc = m.readU16();           // midrc
@@ -1023,6 +1062,7 @@ void MspProcessor::processCommand(MspMessage& m, MspResponse& r, Stream::ReadWri
       break;
 
     case MSP_SET_FAILSAFE_CONFIG:
+      if (!hasPayload(m, r, 8)) break;
       _model.config.failsafe.delay = m.readU8();      // failsafe_delay
       m.readU8();                                     // failsafe_off_delay
       m.readU16();                                    // failsafe_throttle
@@ -1040,6 +1080,7 @@ void MspProcessor::processCommand(MspMessage& m, MspResponse& r, Stream::ReadWri
       break;
 
     case MSP_SET_RXFAIL_CONFIG: {
+      if (!hasPayload(m, r, 4)) break;
       size_t i = m.readU8();
       if (i < INPUT_CHANNELS)
       {
@@ -1181,6 +1222,7 @@ void MspProcessor::processCommand(MspMessage& m, MspResponse& r, Stream::ReadWri
       break;
 
     case MSP_SET_ADVANCED_CONFIG:
+      if (!hasPayload(m, r, 6)) break;
       m.readU8(); // ignore gyroSync, removed in 1.43
       _model.config.loopSync = m.readU8();
       _model.config.output.async = m.readU8();
@@ -1220,6 +1262,7 @@ void MspProcessor::processCommand(MspMessage& m, MspResponse& r, Stream::ReadWri
       break;
 
     case MSP_SET_COMPASS_CONFIG:
+      if (!hasPayload(m, r, 2)) break;
       _model.config.mag.declination = m.readU16(); // mag_declination * 10
       break;
 
@@ -1270,6 +1313,7 @@ void MspProcessor::processCommand(MspMessage& m, MspResponse& r, Stream::ReadWri
       break;
 
     case MSP_SET_FILTER_CONFIG:
+      if (!hasPayload(m, r, 5)) break;
       _model.config.gyro.filter.freq = m.readU8();
       _model.config.dterm.filter.freq = m.readU16();
       _model.config.yaw.filter.freq = m.readU16();
@@ -1363,6 +1407,7 @@ void MspProcessor::processCommand(MspMessage& m, MspResponse& r, Stream::ReadWri
       break;
 
     case MSP_SET_PID:
+      if (!hasPayload(m, r, 3 * PID_ITEM_COUNT)) break;
       for (int i = 0; i < PID_ITEM_COUNT; i++)
       {
         _model.config.pid[i].P = m.readU8();
@@ -1429,6 +1474,7 @@ void MspProcessor::processCommand(MspMessage& m, MspResponse& r, Stream::ReadWri
       break;
 
     case MSP_SET_PID_ADVANCED:
+      if (!hasPayload(m, r, 17)) break;
       m.readU16();
       m.readU16();
       m.readU16(); // was pidProfile.yaw_p_limit
@@ -1551,6 +1597,7 @@ void MspProcessor::processCommand(MspMessage& m, MspResponse& r, Stream::ReadWri
     }
 
     case MSP_SET_SIMPLIFIED_TUNING: {
+      if (!hasPayload(m, r, 53)) break;
       auto& s = _model.config.simplifiedTuning;
       s.pidsMode = m.readU8();
       s.masterMultiplier = m.readU8();
@@ -1601,6 +1648,7 @@ void MspProcessor::processCommand(MspMessage& m, MspResponse& r, Stream::ReadWri
     }
 
     case MSP_CALCULATE_SIMPLIFIED_PID: {
+      if (!hasPayload(m, r, 17)) break;
       SimplifiedTuningConfig s;
       s.pidsMode = m.readU8();
       s.masterMultiplier = m.readU8();
@@ -1628,6 +1676,7 @@ void MspProcessor::processCommand(MspMessage& m, MspResponse& r, Stream::ReadWri
     }
 
     case MSP_CALCULATE_SIMPLIFIED_GYRO: {
+      if (!hasPayload(m, r, 18)) break;
       uint8_t filter = m.readU8();
       uint8_t mult = m.readU8();
       int16_t lpf1 = m.readU16();
@@ -1649,6 +1698,7 @@ void MspProcessor::processCommand(MspMessage& m, MspResponse& r, Stream::ReadWri
     }
 
     case MSP_CALCULATE_SIMPLIFIED_DTERM: {
+      if (!hasPayload(m, r, 18)) break;
       uint8_t filter = m.readU8();
       uint8_t mult = m.readU8();
       int16_t lpf1 = m.readU16();
@@ -1736,11 +1786,12 @@ void MspProcessor::processCommand(MspMessage& m, MspResponse& r, Stream::ReadWri
       break;
 
     case MSP_SET_MOTOR:
+      if (!hasPayload(m, r, 2)) break;
       if (_model.isFeatureActive(FEATURE_GPS) && _model.config.blackbox.mode > 0)
       {
         _model.setGpsHome(true);
       }
-      for (size_t i = 0; i < OUTPUT_CHANNELS; i++)
+      for (size_t i = 0; i < OUTPUT_CHANNELS && m.remain() >= 2; i++)
       {
         _model.state.output.disarmed[i] = m.readU16();
       }
@@ -1780,6 +1831,7 @@ void MspProcessor::processCommand(MspMessage& m, MspResponse& r, Stream::ReadWri
       break;
 
     case MSP_SET_SERVO_CONFIGURATION: {
+      if (!hasPayload(m, r, 13)) break;
       uint8_t i = m.readU8();
       if (i < OUTPUT_CHANNELS)
       {
@@ -1837,6 +1889,7 @@ void MspProcessor::processCommand(MspMessage& m, MspResponse& r, Stream::ReadWri
       break;
 
     case MSP_SET_VTX_CONFIG: {
+      if (!hasPayload(m, r, 2)) break;
       uint16_t freq = m.readU16();
       if (freq < VTX_BAND_COUNT * VTX_CHANNEL_COUNT)
       {
@@ -1895,6 +1948,7 @@ void MspProcessor::processCommand(MspMessage& m, MspResponse& r, Stream::ReadWri
     break;
 
     case MSP_SET_ARMING_DISABLED: {
+      if (!hasPayload(m, r, 1)) break;
       const uint8_t cmd = m.readU8();
       uint8_t disableRunawayTakeoff = 0;
       if (m.remain())
@@ -1943,6 +1997,7 @@ void MspProcessor::processCommand(MspMessage& m, MspResponse& r, Stream::ReadWri
       break;
 
     case MSP_SET_GPS_CONFIG:
+      if (!hasPayload(m, r, 4)) break;
       m.readU8(); // provider
       m.readU8(); // sbas mode
       m.readU8(); // auto config

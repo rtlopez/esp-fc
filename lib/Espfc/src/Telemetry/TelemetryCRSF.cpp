@@ -66,13 +66,14 @@ int TelemetryCRSF::sendMsp(Stream::ReadWritable& s, Connect::MspResponse resp, u
   const uint8_t* end = _buff + size - 1; // skip crc
   uint8_t version = resp.version == Connect::MSP_V1 ? 1 : 2;
   size_t iter = 0;
+  const size_t iterMax = (sizeof(_buff) + Rc::CRSF_MSP_CHUNK_SIZE_MAX - 1) / Rc::CRSF_MSP_CHUNK_SIZE_MAX;
   Rc::CrsfMessage frame;
   do
   {
     beg = Rc::Crsf::encodeMspData(frame, origin, version, _seq++, !iter, beg, end);
     send(frame, s);
     iter++;
-  } while (beg != end && iter < 4);
+  } while (beg != end && iter < iterMax);
 
   return iter;
 }
