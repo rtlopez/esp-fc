@@ -111,19 +111,37 @@ int BaroSensor::read()
 
 bool BaroSensor::readTemperature()
 {
-  const float temp = _baro->readTemperature();
-  if (std::isnan(temp)) return false;
-  _model.state.baro.temperatureRaw = temp;
-  _model.state.baro.temperature = _temperatureFilter.update(temp);
+  auto& baro = _model.state.baro;
+  float temp = _baro->readTemperature();
+  if (std::isnan(temp))
+  {
+    if (!_hasTemperature) return false;
+    temp = baro.temperatureRaw; // hold last valid sample
+  }
+  else
+  {
+    _hasTemperature = true;
+    baro.temperatureRaw = temp;
+  }
+  baro.temperature = _temperatureFilter.update(temp);
   return true;
 }
 
 bool BaroSensor::readPressure()
 {
-  const float press = _baro->readPressure();
-  if (std::isnan(press)) return false;
-  _model.state.baro.pressureRaw = press;
-  _model.state.baro.pressure = _pressureFilter.update(press);
+  auto& baro = _model.state.baro;
+  float press = _baro->readPressure();
+  if (std::isnan(press))
+  {
+    if (!_hasPressure) return false;
+    press = baro.pressureRaw; // hold last valid sample
+  }
+  else
+  {
+    _hasPressure = true;
+    baro.pressureRaw = press;
+  }
+  baro.pressure = _pressureFilter.update(press);
   return true;
 }
 

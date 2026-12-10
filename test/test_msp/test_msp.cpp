@@ -4,6 +4,7 @@
 #include "MockSerialStream.hpp"
 #include "Telemetry/TelemetryCRSF.hpp"
 #include "msp/msp_protocol.h"
+#include "msp/msp_protocol_v2_betaflight.h"
 #include "msp/msp_protocol_v2_common.h"
 #include <Gps.hpp>
 #include <Hal/Gpio.hpp>
@@ -508,6 +509,107 @@ void test_msp_set_vtx_config_rejects_short_payload()
   TEST_ASSERT_EQUAL_UINT8(before, model.config.vtx.band);
 }
 
+struct MspMinSize
+{
+  uint16_t cmd;
+  size_t size;
+};
+
+static const MspMinSize MSP_MIN_SIZES[] = {
+    {MSP_SET_FEATURE_CONFIG, 4},
+    {MSP_SET_VOLTAGE_METER_CONFIG, 4},
+    {MSP_SET_CURRENT_METER_CONFIG, 5},
+    {MSP_SET_ACC_TRIM, 4},
+    {MSP_SET_MIXER_CONFIG, 2},
+    {MSP_SET_SENSOR_CONFIG, 3},
+    {MSP_SET_SENSOR_ALIGNMENT, 3},
+    {MSP_SET_BEEPER_CONFIG, 4},
+    {MSP_SET_BOARD_ALIGNMENT_CONFIG, 6},
+    {MSP_SET_RSSI_CONFIG, 1},
+    {MSP_SET_MOTOR_CONFIG, 6},
+    {MSP_SET_FAILSAFE_CONFIG, 8},
+    {MSP_SET_RXFAIL_CONFIG, 4},
+    {MSP_SET_ADVANCED_CONFIG, 6},
+    {MSP_SET_COMPASS_CONFIG, 2},
+    {MSP_SET_FILTER_CONFIG, 5},
+    {MSP_SET_PID_ADVANCED, 17},
+    {MSP_SET_SIMPLIFIED_TUNING, 53},
+    {MSP_CALCULATE_SIMPLIFIED_PID, 17},
+    {MSP_CALCULATE_SIMPLIFIED_GYRO, 18},
+    {MSP_CALCULATE_SIMPLIFIED_DTERM, 18},
+    {MSP_SET_ARMING_DISABLED, 1},
+    {MSP_SET_GPS_CONFIG, 4},
+};
+
+void test_msp_set_commands_reject_payload_shorter_than_minimum()
+{
+  for (const auto& c : MSP_MIN_SIZES)
+  {
+    Model model;
+    const std::vector<uint8_t> payload(c.size - 1, 0);
+    TEST_ASSERT_EQUAL_INT_MESSAGE(-1, processMsp(model, c.cmd, payload), "short payload accepted");
+  }
+}
+
+void test_msp_set_commands_accept_minimum_payload()
+{
+  for (const auto& c : MSP_MIN_SIZES)
+  {
+    Model model;
+    const std::vector<uint8_t> payload(c.size, 0);
+    TEST_ASSERT_EQUAL_INT_MESSAGE(1, processMsp(model, c.cmd, payload), "minimum payload rejected");
+  }
+}
+
+void test_msp_set_blackbox_config_full_payload()
+{
+  Model model;
+  TEST_ASSERT_EQUAL_INT(1, processMsp(model, MSP_SET_BLACKBOX_CONFIG, {3, 1, 1, 0, 0, 2}));
+  TEST_ASSERT_EQUAL_UINT8(3, model.config.blackbox.dev);
+  TEST_ASSERT_EQUAL_UINT8(2, model.config.blackbox.pDenom);
+}
+
+void test_msp_set_blackbox_config_short_payload()
+{
+  Model model;
+  const auto before = model.config.blackbox.dev;
+  TEST_ASSERT_EQUAL_INT(-1, processMsp(model, MSP_SET_BLACKBOX_CONFIG, {3, 1}));
+  TEST_ASSERT_EQUAL_UINT8(before, model.config.blackbox.dev);
+}
+
+void test_msp_set_blackbox_config_zero_rate_denom_rejected()
+{
+  Model model;
+  const auto before = model.config.blackbox.dev;
+  TEST_ASSERT_EQUAL_INT(-1, processMsp(model, MSP_SET_BLACKBOX_CONFIG, {3, 1, 0}));
+  TEST_ASSERT_EQUAL_UINT8(before, model.config.blackbox.dev);
+}
+
+void test_msp_set_blackbox_config_zero_p_ratio_rejected()
+{
+  Model model;
+  const auto before = model.config.blackbox.dev;
+  TEST_ASSERT_EQUAL_INT(-1, processMsp(model, MSP_SET_BLACKBOX_CONFIG, {3, 1, 1, 0, 0}));
+  TEST_ASSERT_EQUAL_UINT8(before, model.config.blackbox.dev);
+}
+
+void test_msp2_set_text_craft_name()
+{
+  Model model;
+  TEST_ASSERT_EQUAL_INT(1, processMsp(model, MSP2_SET_TEXT, {MSP2TEXT_CRAFT_NAME, 3, 'a', 'b', 'c'}));
+  TEST_ASSERT_EQUAL_STRING("abc", model.config.modelName);
+}
+
+void test_msp2_set_text_rejects_short_payload()
+{
+  Model model;
+  model.config.modelName[0] = 'x';
+  model.config.modelName[1] = 0;
+  TEST_ASSERT_EQUAL_INT(-1, processMsp(model, MSP2_SET_TEXT, {MSP2TEXT_CRAFT_NAME}));
+  TEST_ASSERT_EQUAL_INT(-1, processMsp(model, MSP2_SET_TEXT, {MSP2TEXT_CRAFT_NAME, 3, 'a'}));
+  TEST_ASSERT_EQUAL_STRING("x", model.config.modelName);
+}
+
 void test_telemetry_crsf_send_msp_oversized_response()
 {
   Model model;
@@ -553,6 +655,14 @@ int main(int argc, char** argv)
   RUN_TEST(test_msp_set_rx_config_accepts_mandatory_prefix);
   RUN_TEST(test_msp_set_servo_configuration_payload_size);
   RUN_TEST(test_msp_set_vtx_config_rejects_short_payload);
+  RUN_TEST(test_msp_set_commands_reject_payload_shorter_than_minimum);
+  RUN_TEST(test_msp_set_commands_accept_minimum_payload);
+  RUN_TEST(test_msp_set_blackbox_config_full_payload);
+  RUN_TEST(test_msp_set_blackbox_config_short_payload);
+  RUN_TEST(test_msp_set_blackbox_config_zero_rate_denom_rejected);
+  RUN_TEST(test_msp_set_blackbox_config_zero_p_ratio_rejected);
+  RUN_TEST(test_msp2_set_text_craft_name);
+  RUN_TEST(test_msp2_set_text_rejects_short_payload);
   RUN_TEST(test_telemetry_crsf_send_msp_oversized_response);
   RUN_TEST(test_msp_message_append_bounds);
   RUN_TEST(test_msp_message_read_bounds);

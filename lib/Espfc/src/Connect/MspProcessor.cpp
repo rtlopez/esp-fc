@@ -771,7 +771,7 @@ void MspProcessor::processCommand(MspMessage& m, MspResponse& r, Stream::ReadWri
       // Don't allow config to be updated while Blackbox is logging
       if (blackboxMayEditConfig())
       {
-        _model.config.blackbox.dev = m.readU8();
+        const uint8_t dev = m.readU8();
         const int rateNum = m.readU8();   // was rate_num
         const int rateDenom = m.readU8(); // was rate_denom
         uint16_t pRatio = 0;
@@ -783,11 +783,23 @@ void MspProcessor::processCommand(MspMessage& m, MspResponse& r, Stream::ReadWri
         else
         {
           // p_denom not specified in MSP, so calculate it from old rateNum and rateDenom
+          if (rateDenom == 0)
+          {
+            r.result = -1;
+            break;
+          }
           pRatio = blackboxCalculatePDenom(rateNum, rateDenom);
         }
+        const bool hasSampleRate = m.remain() >= 1;
+        if (!hasSampleRate && pRatio == 0)
+        {
+          r.result = -1;
+          break;
+        }
+        _model.config.blackbox.dev = dev;
 
         // 1.44
-        if (m.remain() >= 1)
+        if (hasSampleRate)
         {
           // sample_rate specified, so use it directly
           _model.config.blackbox.pDenom = m.readU8();
