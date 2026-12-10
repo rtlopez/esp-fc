@@ -1,5 +1,7 @@
 #include "Device/Input/InputCRSF.hpp"
 #include "Device/Input/InputIBUS.hpp"
+#include "Input.hpp"
+#include "TelemetryManager.hpp"
 #include "msp/msp_protocol.h"
 #include <ArduinoFake.h>
 #include <Gps.hpp>
@@ -921,10 +923,26 @@ void test_input_ibus_rc_valid()
   TEST_ASSERT_EQUAL_UINT16(1500, input.get(13));
 }
 
+void test_input_frame_rate_zero_delta()
+{
+  When(Method(ArduinoFake(), micros)).AlwaysReturn(5000);
+  Model model;
+  TelemetryManager telemetry(model);
+  Input input(model, telemetry);
+  model.state.input.frameTime = 5000;
+  model.state.input.frameDelta = 0;
+
+  input.updateFrameRate();
+
+  TEST_ASSERT_EQUAL_UINT32(1, model.state.input.frameDelta);
+  TEST_ASSERT_EQUAL_UINT32(1000000, model.state.input.frameRate);
+}
+
 int main(int argc, char** argv)
 {
   UNITY_BEGIN();
   RUN_TEST(test_input_crsf_rc_valid);
+  RUN_TEST(test_input_frame_rate_zero_delta);
   RUN_TEST(test_input_crsf_rc_valid_no_payload);
   RUN_TEST(test_input_crsf_rc_prefix);
   RUN_TEST(test_crsf_encode_rc);

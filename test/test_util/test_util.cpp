@@ -1,6 +1,7 @@
 #include "Utils/Sma.ipp"
 #include "Utils/Stats.hpp"
 #include "Utils/Timer.hpp"
+#include "AbortGuard.hpp"
 #include <ArduinoFake.h>
 #include <unity.h>
 
@@ -166,6 +167,60 @@ void test_timer_check_not_configured()
   Timer timer;
   TEST_ASSERT_FALSE(timer.check(1000));
   TEST_ASSERT_EQUAL_UINT32(0, timer.iteration);
+}
+
+void test_timer_interval_zero_aborts()
+{
+  Timer timer;
+  TEST_ASSERT_TRUE(TestUtil::aborts([&] { timer.setInterval(0); }));
+  TEST_ASSERT_EQUAL_UINT32(0, timer.interval);
+}
+
+void test_timer_rate_zero_aborts()
+{
+  Timer timer;
+  TEST_ASSERT_TRUE(TestUtil::aborts([&] { timer.setRate(0); }));
+  TEST_ASSERT_EQUAL_UINT32(0, timer.interval);
+}
+
+void test_timer_rate_rounded_to_zero_aborts()
+{
+  Timer timer;
+  TEST_ASSERT_TRUE(TestUtil::aborts([&] { timer.setRate(8, 127); }));
+  TEST_ASSERT_EQUAL_UINT32(0, timer.interval);
+}
+
+void test_timer_denom_zero_acts_as_check()
+{
+  When(Method(ArduinoFake(), micros)).Return(1000, 1500, 2000);
+
+  Timer src;
+  Timer timer;
+  TEST_ASSERT_FALSE(TestUtil::aborts([&] { timer.setRate(1000, 0); }));
+  TEST_ASSERT_EQUAL_UINT32(1000, timer.rate);
+  TEST_ASSERT_EQUAL_UINT32(1000, timer.interval);
+  TEST_ASSERT_EQUAL_UINT32(0, timer.denom);
+
+  src.iteration = 7;
+  TEST_ASSERT_TRUE(timer.syncTo(src));
+  TEST_ASSERT_FALSE(timer.syncTo(src));
+  TEST_ASSERT_TRUE(timer.syncTo(src));
+  TEST_ASSERT_EQUAL_UINT32(2, timer.iteration);
+}
+
+void test_timer_default_not_synced()
+{
+  Timer timer;
+  TEST_ASSERT_EQUAL_UINT32(0, timer.denom);
+  TEST_ASSERT_EQUAL_UINT32(0, timer.rate);
+}
+
+void test_timer_valid_config_does_not_abort()
+{
+  Timer timer;
+  TEST_ASSERT_FALSE(TestUtil::aborts([&] { timer.setRate(8, 16); })); // rounds to 1
+  TEST_ASSERT_EQUAL_UINT32(1, timer.rate);
+  TEST_ASSERT_FALSE(TestUtil::aborts([&] { timer.setInterval(1); }));
 }
 
 void test_timer_sync_to()
@@ -370,6 +425,12 @@ int main(int argc, char** argv)
   RUN_TEST(test_timer_update);
   RUN_TEST(test_timer_update_micros);
   RUN_TEST(test_timer_check_not_configured);
+  RUN_TEST(test_timer_interval_zero_aborts);
+  RUN_TEST(test_timer_rate_zero_aborts);
+  RUN_TEST(test_timer_rate_rounded_to_zero_aborts);
+  RUN_TEST(test_timer_denom_zero_acts_as_check);
+  RUN_TEST(test_timer_default_not_synced);
+  RUN_TEST(test_timer_valid_config_does_not_abort);
   RUN_TEST(test_timer_sync_to);
   RUN_TEST(test_timer_sync_to_slot);
   RUN_TEST(test_timer_sync_to_no_denom);

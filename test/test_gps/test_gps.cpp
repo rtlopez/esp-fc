@@ -1,11 +1,17 @@
 // test/test_gps/test_gps.cpp
-// Tests for GPS distance and bearing math used in GpsSensor::calculateHomeVector()
+// Tests for GPS math, UBX/NMEA parsers and GpsSensor message handlers
 
+#include "MockSerialStream.hpp"
+#include "Sensor/GpsSensor.hpp"
+#include <ArduinoFake.h>
 #include <Gps.hpp>
 #include <GpsParser.hpp>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <unity.h>
+
+using namespace fakeit;
 
 static constexpr float toRad(float deg)
 {
@@ -386,6 +392,206 @@ void test_nmea_parse_payload_overflow()
 
 // ---------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------
+// GpsSensor message handlers, driven through update()
+
+class GpsSensorFixture
+{
+public:
+  GpsSensorFixture(): sensor(model)
+  {
+    When(Method(ArduinoFake(), millis)).AlwaysReturn(0);
+    model.config.featureMask |= Espfc::FEATURE_GPS;
+    setMicros();
+    sensor.begin(&port, 115200);
+    const uint8_t ack[] = {0x06, 0x01};
+    feed(Gps::UBX_ACK_ACK, ack, sizeof(ack)); // first message: detect baud -> request version -> wait
+  }
+
+  void feed(uint16_t msgId, const uint8_t* payload, uint16_t len)
+  {
+    uint8_t frame[Gps::UbxMessage::PAYLOAD_SIZE + 8];
+    const size_t n = ubxBuildFrame(frame, msgId & 0xff, msgId >> 8, payload, len);
+    port.rx.insert(port.rx.end(), frame, frame + n);
+    setMicros();
+    sensor.update();
+  }
+
+  Espfc::Model model;
+  MockSerialStream port;
+  Espfc::Sensor::GpsSensor sensor;
+
+private:
+  void setMicros()
+  {
+    now += 100000;
+    When(Method(ArduinoFake(), micros)).AlwaysReturn(now);
+  }
+
+  uint32_t now = 0;
+};
+
+static size_t navSatPayload(uint8_t* out, uint8_t numSvs, uint8_t records)
+{
+  std::memset(out, 0, 8 + 12 * records);
+  out[5] = numSvs;
+  for (uint8_t i = 0; i < records; i++)
+  {
+    uint8_t* sv = out + 8 + 12 * i;
+    sv[0] = 1;      // gnssId
+    sv[1] = 10 + i; // svId
+    sv[2] = 30 + i; // cno
+  }
+  return 8 + 12 * records;
+}
+
+void test_gps_sensor_nav_sat_complete()
+{
+  GpsSensorFixture f;
+  uint8_t payload[8 + 12 * 3];
+  const size_t len = navSatPayload(payload, 3, 3);
+  f.feed(Gps::UBX_NAV_SAT, payload, len);
+
+  TEST_ASSERT_EQUAL_UINT8(3, f.model.state.gps.numCh);
+  TEST_ASSERT_EQUAL_UINT8(10, f.model.state.gps.svinfo[0].id);
+  TEST_ASSERT_EQUAL_UINT8(12, f.model.state.gps.svinfo[2].id);
+  TEST_ASSERT_EQUAL_UINT8(32, f.model.state.gps.svinfo[2].cno);
+  TEST_ASSERT_EQUAL_UINT8(0, f.model.state.gps.svinfo[3].id);
+}
+
+void test_gps_sensor_nav_sat_fewer_records_than_num_svs()
+{
+  GpsSensorFixture f;
+  uint8_t payload[8 + 12 * 2];
+  const size_t len = navSatPayload(payload, 5, 2);
+  f.feed(Gps::UBX_NAV_SAT, payload, len);
+
+  TEST_ASSERT_EQUAL_UINT8(2, f.model.state.gps.numCh);
+  TEST_ASSERT_EQUAL_UINT8(11, f.model.state.gps.svinfo[1].id);
+  TEST_ASSERT_EQUAL_UINT8(0, f.model.state.gps.svinfo[2].id);
+  TEST_ASSERT_EQUAL_UINT8(0, f.model.state.gps.svinfo[4].id);
+}
+
+void test_gps_sensor_nav_sat_clamped_to_sat_max()
+{
+  GpsSensorFixture f;
+  uint8_t payload[8 + 12 * 40];
+  const size_t len = navSatPayload(payload, 40, 40);
+  f.feed(Gps::UBX_NAV_SAT, payload, len);
+
+  TEST_ASSERT_EQUAL_UINT8(Espfc::SAT_MAX, f.model.state.gps.numCh);
+  TEST_ASSERT_EQUAL_UINT8(10 + Espfc::SAT_MAX - 1, f.model.state.gps.svinfo[Espfc::SAT_MAX - 1].id);
+}
+
+void test_gps_sensor_nav_sat_short_header_ignored()
+{
+  GpsSensorFixture f;
+  f.model.state.gps.numCh = 7;
+  const uint8_t payload[4] = {0, 0, 0, 0};
+  f.feed(Gps::UBX_NAV_SAT, payload, sizeof(payload));
+
+  TEST_ASSERT_EQUAL_UINT8(7, f.model.state.gps.numCh);
+}
+
+static size_t cfgValGetPayload(uint8_t* out, size_t keyOffset, uint32_t key, size_t len)
+{
+  std::memset(out, 0, len);
+  out[0] = 1; // version
+  out[1] = 0; // layer
+  std::memcpy(out + keyOffset, &key, sizeof(key));
+  return len;
+}
+
+void test_gps_sensor_cfg_val_get_reads_key_after_header()
+{
+  GpsSensorFixture f;
+  uint8_t payload[9];
+  const size_t len = cfgValGetPayload(payload, sizeof(Gps::UbxCfgValsetHeader), Gps::CFG_SIGNAL_GPS_L5, sizeof(payload));
+  f.feed(Gps::UBX_CFG_VALGET, payload, len);
+
+  TEST_ASSERT_TRUE(f.model.state.gps.support.gpsL5);
+}
+
+void test_gps_sensor_cfg_val_get_other_key_is_ignored()
+{
+  GpsSensorFixture f;
+  uint8_t payload[9];
+  const size_t len = cfgValGetPayload(payload, sizeof(Gps::UbxCfgValsetHeader), Gps::CFG_SIGNAL_GPS_ENA, sizeof(payload));
+  f.feed(Gps::UBX_CFG_VALGET, payload, len);
+
+  TEST_ASSERT_FALSE(f.model.state.gps.support.gpsL5);
+}
+
+void test_gps_sensor_cfg_val_get_key_at_wrong_offset_is_ignored()
+{
+  GpsSensorFixture f;
+  uint8_t payload[24];
+  // 16 bytes = sizeof(header) * sizeof(uint32_t), the offset used by the old pointer arithmetic
+  const size_t len = cfgValGetPayload(payload, 16, Gps::CFG_SIGNAL_GPS_L5, sizeof(payload));
+  f.feed(Gps::UBX_CFG_VALGET, payload, len);
+
+  TEST_ASSERT_FALSE(f.model.state.gps.support.gpsL5);
+}
+
+void test_gps_sensor_cfg_val_get_short_payload_is_ignored()
+{
+  GpsSensorFixture f;
+  uint8_t payload[6];
+  const size_t len = cfgValGetPayload(payload, 0, 0, sizeof(payload));
+  f.feed(Gps::UBX_CFG_VALGET, payload, len);
+
+  TEST_ASSERT_FALSE(f.model.state.gps.support.gpsL5);
+}
+
+void test_gps_sensor_nav_pvt_complete()
+{
+  GpsSensorFixture f;
+  Gps::UbxNavPvt92 pvt{};
+  pvt.fixType = 3;
+  pvt.flags.gnssFixOk = 1;
+  pvt.numSV = 9;
+  uint8_t payload[sizeof(pvt)];
+  std::memcpy(payload, &pvt, sizeof(pvt));
+  f.feed(Gps::UBX_NAV_PVT, payload, sizeof(payload));
+
+  TEST_ASSERT_TRUE(f.model.state.gps.fix);
+  TEST_ASSERT_EQUAL_UINT8(9, f.model.state.gps.numSats);
+}
+
+void test_gps_sensor_nav_pvt_short_payload_is_ignored()
+{
+  GpsSensorFixture f;
+  Gps::UbxNavPvt92 pvt{};
+  pvt.fixType = 3;
+  pvt.flags.gnssFixOk = 1;
+  pvt.numSV = 9;
+  uint8_t payload[sizeof(pvt)];
+  std::memcpy(payload, &pvt, sizeof(pvt));
+  f.feed(Gps::UBX_NAV_PVT, payload, sizeof(pvt) - 1);
+
+  TEST_ASSERT_FALSE(f.model.state.gps.fix);
+  TEST_ASSERT_EQUAL_UINT8(0, f.model.state.gps.numSats);
+}
+
+void test_gps_sensor_mon_ver_detects_hardware()
+{
+  GpsSensorFixture f;
+  uint8_t payload[40] = {};
+  std::memcpy(payload + 30, "00080000", 8);
+  f.feed(Gps::UBX_MON_VER, payload, sizeof(payload));
+
+  TEST_ASSERT_EQUAL_INT(Espfc::GPS_M8, f.model.state.gps.support.version);
+}
+
+void test_gps_sensor_mon_ver_short_payload_is_ignored()
+{
+  GpsSensorFixture f;
+  uint8_t payload[20] = {};
+  f.feed(Gps::UBX_MON_VER, payload, sizeof(payload));
+
+  TEST_ASSERT_EQUAL_INT(Espfc::GPS_UNKNOWN, f.model.state.gps.support.version);
+}
+
 int main()
 {
   UNITY_BEGIN();
@@ -419,6 +625,19 @@ int main()
   RUN_TEST(test_nmea_parse_lf_only_resets_payload);
   RUN_TEST(test_nmea_parse_consecutive_sentences);
   RUN_TEST(test_nmea_parse_payload_overflow);
+
+  RUN_TEST(test_gps_sensor_nav_sat_complete);
+  RUN_TEST(test_gps_sensor_nav_sat_fewer_records_than_num_svs);
+  RUN_TEST(test_gps_sensor_nav_sat_clamped_to_sat_max);
+  RUN_TEST(test_gps_sensor_nav_sat_short_header_ignored);
+  RUN_TEST(test_gps_sensor_cfg_val_get_reads_key_after_header);
+  RUN_TEST(test_gps_sensor_cfg_val_get_other_key_is_ignored);
+  RUN_TEST(test_gps_sensor_cfg_val_get_key_at_wrong_offset_is_ignored);
+  RUN_TEST(test_gps_sensor_cfg_val_get_short_payload_is_ignored);
+  RUN_TEST(test_gps_sensor_nav_pvt_complete);
+  RUN_TEST(test_gps_sensor_nav_pvt_short_payload_is_ignored);
+  RUN_TEST(test_gps_sensor_mon_ver_detects_hardware);
+  RUN_TEST(test_gps_sensor_mon_ver_short_payload_is_ignored);
 
   return UNITY_END();
 }
