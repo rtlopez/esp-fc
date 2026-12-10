@@ -464,6 +464,41 @@ void test_msp_set_rx_config_rejects_short_payload()
   TEST_ASSERT_EQUAL_INT16(before, model.config.input.maxCheck);
 }
 
+void test_msp_set_battery_config_payload_size()
+{
+  Model model;
+  model.config.ibat.source = IBAT_SOURCE_ADC;
+  TEST_ASSERT_EQUAL_INT(-1, processMsp(model, MSP_SET_BATTERY_CONFIG, {34, 42, 35, 0, 0, 1}));
+  TEST_ASSERT_EQUAL_INT(IBAT_SOURCE_ADC, model.config.ibat.source);
+  TEST_ASSERT_EQUAL_INT(1, processMsp(model, MSP_SET_BATTERY_CONFIG, {34, 42, 35, 0, 0, 1, 0}));
+  TEST_ASSERT_EQUAL_INT(IBAT_SOURCE_NONE, model.config.ibat.source);
+}
+
+void test_msp_set_rx_config_accepts_mandatory_prefix()
+{
+  Model model;
+  // provider, maxcheck 1800, midrc 1500, mincheck 1100, spektrum bind, min 885, max 2115
+  const int result =
+      processMsp(model, MSP_SET_RX_CONFIG, {2, 0x08, 0x07, 0xdc, 0x05, 0x4c, 0x04, 0, 0x75, 0x03, 0x43, 0x08});
+  TEST_ASSERT_EQUAL_INT(1, result);
+  TEST_ASSERT_EQUAL_INT16(1800, model.config.input.maxCheck);
+  TEST_ASSERT_EQUAL_INT16(1100, model.config.input.minCheck);
+}
+
+void test_msp_set_servo_configuration_payload_size()
+{
+  Model model;
+  const auto before = model.config.output.channel[0].min;
+  const std::vector<uint8_t> full = {0, 0x40, 0x06, 0x4c, 0x04, 0xdc, 0x05, 100, 0xff, 0, 0, 0, 0};
+  const std::vector<uint8_t> shortPayload(full.begin(), full.end() - 1);
+  TEST_ASSERT_EQUAL_INT(-1, processMsp(model, MSP_SET_SERVO_CONFIGURATION, shortPayload));
+  TEST_ASSERT_EQUAL_INT16(before, model.config.output.channel[0].min);
+  TEST_ASSERT_EQUAL_INT(1, processMsp(model, MSP_SET_SERVO_CONFIGURATION, full));
+  TEST_ASSERT_EQUAL_INT16(1600, model.config.output.channel[0].min);
+  TEST_ASSERT_EQUAL_INT16(1100, model.config.output.channel[0].max);
+  TEST_ASSERT_EQUAL_INT16(1500, model.config.output.channel[0].neutral);
+}
+
 void test_msp_set_vtx_config_rejects_short_payload()
 {
   Model model;
@@ -514,6 +549,9 @@ int main(int argc, char** argv)
   RUN_TEST(test_msp_set_arming_config_accepts_legacy_payload);
   RUN_TEST(test_msp_set_rc_deadband_rejects_short_payload);
   RUN_TEST(test_msp_set_rx_config_rejects_short_payload);
+  RUN_TEST(test_msp_set_battery_config_payload_size);
+  RUN_TEST(test_msp_set_rx_config_accepts_mandatory_prefix);
+  RUN_TEST(test_msp_set_servo_configuration_payload_size);
   RUN_TEST(test_msp_set_vtx_config_rejects_short_payload);
   RUN_TEST(test_telemetry_crsf_send_msp_oversized_response);
   RUN_TEST(test_msp_message_append_bounds);

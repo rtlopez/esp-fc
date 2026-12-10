@@ -1,5 +1,6 @@
 #include <unity.h>
 
+#include "AbortGuard.hpp"
 #include <Hal/Adc.hpp>
 #include <Hal/Ble.hpp>
 #include <Hal/Board.hpp>
@@ -27,6 +28,21 @@ void test_hal_board_reset()
 {
   Hal::Board::reset();
   TEST_PASS();
+}
+
+void test_hal_abort_calls_handler_with_message()
+{
+  static const char* received = nullptr;
+  Hal::setAbortHandler([](const char* msg) {
+    received = msg;
+    TestUtil::abortHandler(msg);
+  });
+  jmp_buf saved;
+  std::memcpy(&saved, &Unity.AbortFrame, sizeof(saved));
+  if (TEST_PROTECT()) Hal::abort("boom");
+  std::memcpy(&Unity.AbortFrame, &saved, sizeof(saved));
+  Hal::setAbortHandler(nullptr);
+  TEST_ASSERT_EQUAL_STRING("boom", received);
 }
 
 void test_hal_board_reset_reason()
@@ -320,6 +336,7 @@ int main(int argc, char** argv)
   RUN_TEST(test_hal_board_id);
   RUN_TEST(test_hal_board_stats);
   RUN_TEST(test_hal_board_reset);
+  RUN_TEST(test_hal_abort_calls_handler_with_message);
   RUN_TEST(test_hal_board_reset_reason);
   RUN_TEST(test_hal_unexpected_reset);
   RUN_TEST(test_hal_gpio_interrupt);

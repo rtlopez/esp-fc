@@ -33,4 +33,13 @@ public:
 
 bool isUnexpectedReset(ResetReason reason);
 
+/// @brief Unrecoverable error, never returns. On unit tests the handler (if set) is called first.
+[[noreturn]] void abort(const char* msg);
+
+#if defined(UNIT_TEST)
+using AbortHandler = void (*)(const char* msg);
+/// @brief Set handler called by abort(), it must not return (e.g. longjmp). Pass nullptr to restore default.
+void setAbortHandler(AbortHandler handler);
+#endif
+
 } // namespace Hal

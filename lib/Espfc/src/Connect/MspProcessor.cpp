@@ -405,7 +405,7 @@ void MspProcessor::processCommand(MspMessage& m, MspResponse& r, Stream::ReadWri
       break;
 
     case MSP_SET_BATTERY_CONFIG:
-      if (!hasPayload(m, r, 6)) break;
+      if (!hasPayload(m, r, 7)) break;
       m.readU8();                                           // vbatmincellvoltage
       m.readU8();                                           // vbatmaxcellvoltage
       _model.config.vbat.cellWarning = m.readU8() * 10;     // vbatwarningcellvoltage
@@ -979,7 +979,7 @@ void MspProcessor::processCommand(MspMessage& m, MspResponse& r, Stream::ReadWri
       break;
 
     case MSP_SET_RX_CONFIG:
-      if (!hasPayload(m, r, 13)) break;
+      if (!hasPayload(m, r, 12)) break;
       _model.config.input.serialRxProvider = m.readU8(); // serialrx_provider
       _model.config.input.maxCheck = m.readU16();        // maxcheck
       _model.config.input.midRc = m.readU16();           // midrc
@@ -1819,7 +1819,7 @@ void MspProcessor::processCommand(MspMessage& m, MspResponse& r, Stream::ReadWri
       break;
 
     case MSP_SET_SERVO_CONFIGURATION: {
-      if (!hasPayload(m, r, 14)) break;
+      if (!hasPayload(m, r, 13)) break;
       uint8_t i = m.readU8();
       if (i < OUTPUT_CHANNELS)
       {

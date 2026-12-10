@@ -25,8 +25,8 @@ public:
   int reload(ModelChangeEvent event);
 
 private:
-  void readTemperature();
-  void readPressure();
+  bool readTemperature();
+  bool readPressure();
   void updateAltitude();
 
   Model& _model;

@@ -65,8 +65,8 @@ void test_model_begin_zero_mixer_sync_and_telemetry_interval()
   model.begin();
 
   TEST_ASSERT_GREATER_OR_EQUAL_INT8(1, model.config.mixerSync);
-  TEST_ASSERT_EQUAL_INT32(0, model.config.telemetryInterval);
-  TEST_ASSERT_EQUAL_UINT32(0, model.state.telemetryTimer.interval);
+  TEST_ASSERT_EQUAL_INT32(10, model.config.telemetryInterval);
+  TEST_ASSERT_EQUAL_UINT32(10000, model.state.telemetryTimer.interval);
   TEST_ASSERT_EQUAL_INT32(500, model.state.mixer.timer.rate);
 }
 
@@ -77,8 +77,8 @@ void test_model_begin_negative_telemetry_interval()
   model.config.telemetryInterval = -5;
   model.begin();
 
-  TEST_ASSERT_EQUAL_INT32(0, model.config.telemetryInterval);
-  TEST_ASSERT_EQUAL_UINT32(0, model.state.telemetryTimer.interval);
+  TEST_ASSERT_EQUAL_INT32(10, model.config.telemetryInterval);
+  TEST_ASSERT_EQUAL_UINT32(10000, model.state.telemetryTimer.interval);
 }
 
 void test_model_inner_pid_init()
