@@ -15,5 +15,29 @@ services:
       - ./:/app
       - platformio:/home/ubuntu/.platformio
 
+  sim:
+    image: espfc-sim
+    profiles: ["sim"]
+    build:
+      context: docker/sim
+    network_mode: "host"
+    user: "1000:1000"
+    group_add:
+      - "${VIDEO_GID:-44}"
+      - "${RENDER_GID:-109}"
+    devices:
+      - "/dev/dri:/dev/dri"
+    environment:
+      DISPLAY: "${DISPLAY:-:0}"
+      XAUTHORITY: "/tmp/.Xauthority"
+      HOME: "/home/ubuntu"
+    volumes:
+      - /tmp/.X11-unix:/tmp/.X11-unix
+      - ${XAUTHORITY:-${HOME}/.Xauthority}:/tmp/.Xauthority:ro
+      - ./sim:/sim
+      - sim-home:/home/ubuntu
+    working_dir: /sim
+
 volumes:
   platformio:
+  sim-home:
