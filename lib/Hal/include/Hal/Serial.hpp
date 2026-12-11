@@ -11,7 +11,7 @@ namespace Hal {
 static constexpr size_t SERIAL_TX_BUF_LEN = 0x200;
 #elif defined(ARCH_RP2040)
 static constexpr size_t SERIAL_TX_BUF_LEN = 0x100;
-#elif defined(UNIT_TEST)
+#elif defined(UNIT_TEST) || defined(ESPFC_SITL)
 static constexpr size_t SERIAL_TX_BUF_LEN = 0x0ff;
 #else
 #error "Unsupported platform!"

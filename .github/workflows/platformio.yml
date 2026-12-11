@@ -39,6 +39,7 @@ jobs:
           - { name: 'esp32c3', merge: true }
           - { name: 'rp2040',  merge: false }
           - { name: 'rp2350',  merge: false }
+          - { name: 'sitl',    merge: false }
 
     steps:
       - uses: actions/checkout@v6

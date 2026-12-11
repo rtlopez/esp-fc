@@ -107,3 +107,14 @@ void loop()
 }
 
 #endif
+
+#if defined(ESPFC_SITL)
+int main()
+{
+  setup();
+  while (true)
+  {
+    loop();
+  }
+}
+#endif

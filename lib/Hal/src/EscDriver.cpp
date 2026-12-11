@@ -9,6 +9,8 @@
 #include "RP2040/EscDriverRP2040.hpp"
 #elif defined(UNIT_TEST)
 #include "Native/EscDriverNative.hpp"
+#elif defined(ESPFC_SITL)
+#include "Sitl/EscDriverSitl.hpp"
 #else
 #error "Unsupported platform"
 #endif

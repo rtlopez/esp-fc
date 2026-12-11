@@ -35,6 +35,8 @@
 #define ESPFC_TARGET "RP2040"
 #elif defined(UNIT_TEST)
 #define ESPFC_TARGET "UNIT"
+#elif defined(ESPFC_SITL)
+#define ESPFC_TARGET "SITL"
 #else
 #error "Unsupported platform"
 #endif
