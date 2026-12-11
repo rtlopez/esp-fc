@@ -3,6 +3,10 @@
 #include <Hal/Platform.hpp>
 #include <Hal/Task.hpp>
 
+#if defined(ESPFC_SITL)
+#include <Hal/Sitl.hpp>
+#endif
+
 #if defined(ESPFC_HAL_C_LINKAGE_ENTRY)
 // pico expects C-style linkage
 extern "C" void setup();
@@ -111,10 +115,8 @@ void loop()
 #if defined(ESPFC_SITL)
 int main()
 {
+  if (!Hal::Sitl::begin()) return 1;
   setup();
-  while (true)
-  {
-    loop();
-  }
+  return Hal::Sitl::run(loop, 1000);
 }
 #endif
