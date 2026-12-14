@@ -137,7 +137,7 @@ InputStatus FAST_CODE_ATTR Input::readInputs()
   updateFrameRate();
   if (status != INPUT_LOST) _model.state.input.signalTime = _model.state.input.frameTime;
 
-  processInputs();
+  if (status != INPUT_LOST) processInputs();
 
   if (_model.config.debug.mode == DEBUG_RX_SIGNAL_LOSS)
   {
