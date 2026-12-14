@@ -134,7 +134,8 @@ InputStatus FAST_CODE_ATTR Input::readInputs()
   _model.state.input.rxFailSafe = (status == INPUT_FAILSAFE);
   _model.state.input.frameCount++;
 
-  if (status != INPUT_LOST) updateFrameRate();
+  updateFrameRate();
+  if (status != INPUT_LOST) _model.state.input.signalTime = _model.state.input.frameTime;
 
   processInputs();
 
@@ -226,7 +227,7 @@ bool FAST_CODE_ATTR Input::failsafe(InputStatus status)
   }
 
   // stage 2 timeout
-  _model.state.input.lossTime = micros() - _model.state.input.frameTime;
+  _model.state.input.lossTime = micros() - _model.state.input.signalTime;
   if (_model.state.input.lossTime > std::clamp<uint32_t>(_model.config.failsafe.delay, 2u, 200u) * TENTH_TO_US)
   {
     failsafeStage2();
