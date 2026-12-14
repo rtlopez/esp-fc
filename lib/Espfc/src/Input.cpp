@@ -134,7 +134,7 @@ InputStatus FAST_CODE_ATTR Input::readInputs()
   _model.state.input.rxFailSafe = (status == INPUT_FAILSAFE);
   _model.state.input.frameCount++;
 
-  updateFrameRate();
+  if (status != INPUT_LOST) updateFrameRate();
 
   processInputs();
 
