@@ -1,6 +1,7 @@
 #if defined(ESPFC_SITL)
 
 #include "Hal/Sitl.hpp"
+#include "Context.hpp"
 #include "EventLoop.hpp"
 #include "Link.hpp"
 #include "PeriodicTimer.hpp"
@@ -34,6 +35,11 @@ void onTick(int, void* arg)
 }
 
 } // namespace
+
+Link& getLink()
+{
+  return link;
+}
 
 bool begin()
 {
