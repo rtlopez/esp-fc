@@ -1,6 +1,8 @@
 #include "Device/Input/InputCRSF.hpp"
 #include "Device/Input/InputIBUS.hpp"
+#include "Device/Input/InputSBUS.hpp"
 #include "Input.hpp"
+#include "MockSerialStream.hpp"
 #include "TelemetryManager.hpp"
 #include "msp/msp_protocol.h"
 #include <ArduinoFake.h>
@@ -938,6 +940,219 @@ void test_input_frame_rate_zero_delta()
   TEST_ASSERT_EQUAL_UINT32(1000000, model.state.input.frameRate);
 }
 
+static void pushSbusFrame(MockSerialStream& serial, uint16_t rawVal, uint8_t flags)
+{
+  SbusData frame;
+  memset(&frame, 0, sizeof(frame));
+  frame.syncByte = 0x0F;
+  frame.chan0 = rawVal;
+  frame.chan1 = rawVal;
+  frame.chan2 = rawVal;
+  frame.chan3 = rawVal;
+  frame.chan4 = rawVal;
+  frame.chan5 = rawVal;
+  frame.chan6 = rawVal;
+  frame.chan7 = rawVal;
+  frame.chan8 = rawVal;
+  frame.chan9 = rawVal;
+  frame.chan10 = rawVal;
+  frame.chan11 = rawVal;
+  frame.chan12 = rawVal;
+  frame.chan13 = rawVal;
+  frame.chan14 = rawVal;
+  frame.chan15 = rawVal;
+  frame.flags = flags;
+  frame.endByte = 0x00;
+
+  const uint8_t* bytes = reinterpret_cast<const uint8_t*>(&frame);
+  for (size_t i = 0; i < sizeof(frame); i++)
+  {
+    serial.rx.push_back(bytes[i]);
+  }
+}
+
+static void setupSbusInput(Model& model, MockSerialStream& serial, Input& input)
+{
+  model.config.featureMask |= Espfc::FEATURE_RX_SERIAL;
+  model.config.input.serialRxProvider = SERIALRX_SBUS;
+  model.config.serial[SERIAL_UART_0].functionMask = SERIAL_FUNCTION_RX_SERIAL;
+  model.state.serial[SERIAL_UART_0].stream = &serial;
+  model.state.input.timer.rate = 500;
+  model.state.loopTimer.rate = 500;
+  input.begin();
+}
+
+void test_input_sbus_signal_loss_triggers_failsafe()
+{
+  When(Method(ArduinoFake(), millis)).AlwaysReturn(0);
+  When(Method(ArduinoFake(), micros)).AlwaysReturn(0);
+
+  Model model;
+  MockSerialStream serial;
+  TelemetryManager telemetry(model);
+  Input input(model, telemetry);
+
+  model.config.failsafe.delay = 4; // 400 ms stage 2 timeout
+  setupSbusInput(model, serial, input);
+  model.updateModes(1 << MODE_ARMED);
+
+  // Send valid SBUS frames every 10 ms to settle frameCount >= 5 and signalTime
+  uint32_t now = 0;
+  for (int i = 0; i < 6; i++)
+  {
+    now += 10000;
+    When(Method(ArduinoFake(), micros)).AlwaysReturn(now);
+    pushSbusFrame(serial, 992, 0);
+    input.update();
+  }
+
+  const uint32_t lastValidTime = now;
+  TEST_ASSERT_EQUAL_UINT32(lastValidTime, model.state.input.frameTime);
+  TEST_ASSERT_EQUAL_UINT32(lastValidTime, model.state.input.signalTime);
+  TEST_ASSERT_EQUAL(FC_FAILSAFE_IDLE, model.state.failsafe.phase);
+  TEST_ASSERT_FALSE(model.state.input.rxLoss);
+  TEST_ASSERT_FALSE(model.state.input.rxFailSafe);
+  TEST_ASSERT_TRUE(model.isModeActive(MODE_ARMED));
+
+  // Keep sending SBUS SIGNAL_LOSS frames every 10 ms up to 190 ms (before stage 1 at 200 ms)
+  for (int i = 0; i < 19; i++)
+  {
+    now += 10000;
+    When(Method(ArduinoFake(), micros)).AlwaysReturn(now);
+    pushSbusFrame(serial, 992, SBUS_FLAG_SIGNAL_LOSS);
+    input.update();
+  }
+
+  TEST_ASSERT_EQUAL_UINT32(now, model.state.input.frameTime);
+  TEST_ASSERT_EQUAL_UINT32(lastValidTime, model.state.input.signalTime);
+  TEST_ASSERT_EQUAL_UINT32(190000, model.state.input.lossTime);
+  TEST_ASSERT_EQUAL(FC_FAILSAFE_IDLE, model.state.failsafe.phase);
+  TEST_ASSERT_TRUE(model.state.input.rxLoss);
+  TEST_ASSERT_FALSE(model.state.input.rxFailSafe);
+  TEST_ASSERT_TRUE(model.isModeActive(MODE_ARMED));
+
+  // Next lost frame reaches 200 ms -> stage 1
+  now += 10000;
+  When(Method(ArduinoFake(), micros)).AlwaysReturn(now);
+  pushSbusFrame(serial, 992, SBUS_FLAG_SIGNAL_LOSS);
+  input.update();
+
+  TEST_ASSERT_EQUAL_UINT32(200000, model.state.input.lossTime);
+  TEST_ASSERT_EQUAL(FC_FAILSAFE_RX_LOSS_DETECTED, model.state.failsafe.phase);
+  TEST_ASSERT_TRUE(model.state.input.rxLoss);
+  TEST_ASSERT_FALSE(model.state.input.rxFailSafe);
+  TEST_ASSERT_TRUE(model.isModeActive(MODE_ARMED));
+
+  // Continue lost frames past 400 ms stage 2 timeout (410 ms) -> stage 2 & disarm
+  for (int i = 0; i < 21; i++)
+  {
+    now += 10000;
+    When(Method(ArduinoFake(), micros)).AlwaysReturn(now);
+    pushSbusFrame(serial, 992, SBUS_FLAG_SIGNAL_LOSS);
+    input.update();
+  }
+
+  TEST_ASSERT_EQUAL_UINT32(now, model.state.input.frameTime);
+  TEST_ASSERT_EQUAL_UINT32(lastValidTime, model.state.input.signalTime);
+  TEST_ASSERT_EQUAL_UINT32(410000, model.state.input.lossTime);
+  TEST_ASSERT_EQUAL(FC_FAILSAFE_LANDED, model.state.failsafe.phase);
+  TEST_ASSERT_TRUE(model.state.input.rxLoss);
+  TEST_ASSERT_TRUE(model.state.input.rxFailSafe);
+  TEST_ASSERT_FALSE(model.isModeActive(MODE_ARMED));
+  TEST_ASSERT_EQUAL(DISARM_REASON_FAILSAFE, model.state.mode.disarmReason);
+}
+
+void test_input_sbus_signal_loss_keeps_last_channels()
+{
+  When(Method(ArduinoFake(), millis)).AlwaysReturn(0);
+  When(Method(ArduinoFake(), micros)).AlwaysReturn(0);
+
+  Model model;
+  MockSerialStream serial;
+  TelemetryManager telemetry(model);
+  Input input(model, telemetry);
+
+  setupSbusInput(model, serial, input);
+
+  // Send 6 valid frames with rawVal=1312 -> convert(1312) = 1700 us
+  uint32_t now = 0;
+  for (int i = 0; i < 6; i++)
+  {
+    now += 10000;
+    When(Method(ArduinoFake(), micros)).AlwaysReturn(now);
+    pushSbusFrame(serial, 1312, 0);
+    input.update();
+  }
+
+  const int16_t expectedRoll = 1700 - model.config.input.deadband;
+  TEST_ASSERT_EQUAL_INT16(1700, model.state.input.raw[0]);
+  TEST_ASSERT_EQUAL_INT16(expectedRoll, model.state.input.buffer[0]);
+  TEST_ASSERT_EQUAL_INT16(1700, model.state.input.buffer[AXIS_THRUST]);
+
+  // Send a SIGNAL_LOSS frame carrying different channel values (rawVal=192 -> 1000 us)
+  now += 10000;
+  When(Method(ArduinoFake(), micros)).AlwaysReturn(now);
+  pushSbusFrame(serial, 192, SBUS_FLAG_SIGNAL_LOSS);
+  input.update();
+
+  // Last valid channel values must be preserved
+  TEST_ASSERT_EQUAL_INT16(1700, model.state.input.raw[0]);
+  TEST_ASSERT_EQUAL_INT16(expectedRoll, model.state.input.buffer[0]);
+  TEST_ASSERT_EQUAL_INT16(1700, model.state.input.buffer[AXIS_THRUST]);
+}
+
+void test_input_sbus_signal_loss_keeps_frame_rate_and_recovers()
+{
+  When(Method(ArduinoFake(), millis)).AlwaysReturn(0);
+  When(Method(ArduinoFake(), micros)).AlwaysReturn(0);
+
+  Model model;
+  MockSerialStream serial;
+  TelemetryManager telemetry(model);
+  Input input(model, telemetry);
+
+  model.config.failsafe.delay = 5; // 500 ms
+  setupSbusInput(model, serial, input);
+
+  // Converge frameDelta to 10000 us (100 Hz)
+  uint32_t now = 0;
+  for (int i = 0; i < 40; i++)
+  {
+    now += 10000;
+    When(Method(ArduinoFake(), micros)).AlwaysReturn(now);
+    pushSbusFrame(serial, 992, 0);
+    input.update();
+  }
+
+  TEST_ASSERT_UINT32_WITHIN(200, 10000, model.state.input.frameDelta);
+
+  // Send 25 SIGNAL_LOSS frames at 10 ms intervals (250 ms -> enters stage 1)
+  for (int i = 0; i < 25; i++)
+  {
+    now += 10000;
+    When(Method(ArduinoFake(), micros)).AlwaysReturn(now);
+    pushSbusFrame(serial, 992, SBUS_FLAG_SIGNAL_LOSS);
+    input.update();
+  }
+
+  TEST_ASSERT_EQUAL(FC_FAILSAFE_RX_LOSS_DETECTED, model.state.failsafe.phase);
+  TEST_ASSERT_UINT32_WITHIN(200, 10000, model.state.input.frameDelta);
+
+  // Recover with a valid frame 10 ms later
+  now += 10000;
+  When(Method(ArduinoFake(), micros)).AlwaysReturn(now);
+  pushSbusFrame(serial, 992, 0);
+  input.update();
+
+  TEST_ASSERT_EQUAL(FC_FAILSAFE_IDLE, model.state.failsafe.phase);
+  TEST_ASSERT_EQUAL_UINT32(0, model.state.input.lossTime);
+  TEST_ASSERT_EQUAL_UINT32(now, model.state.input.frameTime);
+  TEST_ASSERT_EQUAL_UINT32(now, model.state.input.signalTime);
+  TEST_ASSERT_FALSE(model.state.input.rxLoss);
+  TEST_ASSERT_FALSE(model.state.input.rxFailSafe);
+  TEST_ASSERT_UINT32_WITHIN(200, 10000, model.state.input.frameDelta);
+}
+
 int main(int argc, char** argv)
 {
   UNITY_BEGIN();
@@ -967,6 +1182,9 @@ int main(int argc, char** argv)
   RUN_TEST(test_crsf_decode_msp_continuation_after_complete);
   RUN_TEST(test_input_crsf_rc_short_frame_ignored);
   RUN_TEST(test_input_ibus_rc_valid);
+  RUN_TEST(test_input_sbus_signal_loss_triggers_failsafe);
+  RUN_TEST(test_input_sbus_signal_loss_keeps_last_channels);
+  RUN_TEST(test_input_sbus_signal_loss_keeps_frame_rate_and_recovers);
 
   return UNITY_END();
 }
