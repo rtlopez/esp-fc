@@ -46,6 +46,21 @@ const StatePacket& state()
   return link.state();
 }
 
+const RcPacket& rc()
+{
+  return link.rc();
+}
+
+uint32_t rcCount()
+{
+  return link.rcCount();
+}
+
+uint32_t rcAgeMs()
+{
+  return link.rcAgeMs();
+}
+
 bool begin()
 {
   std::signal(SIGINT, onSignal);

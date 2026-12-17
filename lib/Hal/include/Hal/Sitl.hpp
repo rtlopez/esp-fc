@@ -10,6 +10,15 @@ using LoopFunction = void (*)();
 /// @brief Latest state received from the simulator, gravity at rest until the first packet
 const StatePacket& state();
 
+/// @brief Latest rc packet received from the simulator side
+const RcPacket& rc();
+
+/// @brief Number of rc packets received so far
+uint32_t rcCount();
+
+/// @brief Milliseconds since the last rc packet, UINT32_MAX if none was received
+uint32_t rcAgeMs();
+
 /// @brief Initialize the simulator link and signal handling, call before run()
 /// @return false on error
 bool begin();

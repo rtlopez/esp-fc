@@ -65,7 +65,17 @@ void Link::onState(int, void* arg)
 void Link::onRc(int, void* arg)
 {
   Link* self = static_cast<Link*>(arg);
-  self->_rcCount += drain(self->_rcSocket, self->_rc);
+  const uint32_t count = drain(self->_rcSocket, self->_rc);
+  if (!count) return;
+  self->_rcCount += count;
+  self->_rcTime = std::chrono::steady_clock::now();
+}
+
+uint32_t Link::rcAgeMs() const
+{
+  if (!_rcCount) return UINT32_MAX;
+  const auto age = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - _rcTime);
+  return static_cast<uint32_t>(age.count());
 }
 
 } // namespace Hal::Sitl

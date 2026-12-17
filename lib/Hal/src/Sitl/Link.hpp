@@ -5,6 +5,7 @@
 #include "EventLoop.hpp"
 #include "Hal/Sitl/Protocol.hpp"
 #include "UdpSocket.hpp"
+#include <chrono>
 
 namespace Hal::Sitl {
 
@@ -43,6 +44,8 @@ public:
   {
     return _rcCount;
   }
+  /// @return milliseconds since last rc packet, UINT32_MAX if none received
+  uint32_t rcAgeMs() const;
 
 private:
   static void onState(int fd, void* arg);
@@ -59,6 +62,7 @@ private:
   RcPacket _rc = {};
   uint32_t _stateCount = 0;
   uint32_t _rcCount = 0;
+  std::chrono::steady_clock::time_point _rcTime;
 };
 
 } // namespace Hal::Sitl

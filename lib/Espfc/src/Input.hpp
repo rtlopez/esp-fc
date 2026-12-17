@@ -4,6 +4,7 @@
 #include "Device/Input/InputIBUS.hpp"
 #include "Device/Input/InputPPM.hpp"
 #include "Device/Input/InputSBUS.hpp"
+#include "Device/Input/InputSitl.hpp"
 #include "Device/InputDevice.hpp"
 #include "Hal/Platform.hpp"
 #include "Model.hpp"
@@ -62,6 +63,7 @@ private:
   Device::Input::InputIBUS _ibus;
   Device::Input::InputSBUS _sbus;
   Device::Input::InputCRSF _crsf;
+  Device::Input::InputSitl _sitl;
 #if defined(ESPFC_HAL_ESPNOW)
   Device::Input::InputEspNow _espnow;
 #endif

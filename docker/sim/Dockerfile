@@ -10,7 +10,7 @@ ca-certificates curl gnupg lsb-release \
 && apt-get update && apt-get install -y --no-install-recommends \
 gz-harmonic \
 libqt5svg5 qt5-image-formats-plugins libgl1-mesa-dri mesa-vulkan-drivers libglx-mesa0 libegl1 x11-utils \
-build-essential cmake git python3 python3-pip \
+build-essential cmake git python3 python3-pip python3-evdev \
 && apt-get clean && rm -rf /var/lib/apt/lists/*
 
 USER ubuntu

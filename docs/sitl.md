@@ -12,7 +12,8 @@ Everything, including the Gazebo GUI, runs in Docker. Linux only.
 | UDP link firmware <-> Gazebo (`Hal::Sitl::Link`) | state/rc received, motors sent |
 | Motor output | done, `EscDriverSitl` sends `MotorPacket` |
 | Sensors (gyro, accel, baro) from simulator state | done, `GyroSitl`, `BaroSitl` |
-| RC input from simulator | todo |
+| RC input (`InputSitl`, UDP 9004) | done |
+| Joystick bridge `sim/tools/rc_bridge.py` | done, in Docker |
 | Gazebo plugin and quad model | todo |
 
 ## Structure
@@ -65,12 +66,40 @@ The structures must be shared between firmware and plugin, so the layout stays i
   The baro is used only when `baro_dev` is not `NONE` (the default), like on real boards.
 - No magnetometer yet.
 
+## RC input
+
+`InputSitl` is an `InputDevice` that always replaces serial/PPM receivers in the SITL build.
+It exposes the 16 channels of the last `RcPacket` (us, AETR order: roll, pitch, throttle, yaw, aux1...), so mapping, modes,
+arming and failsafe work like with a real receiver. `env:sitl` is built with `ESPFC_DEV_PRESET_MODES`: ARM and AIRMODE on aux1 (above 1300),
+ANGLE on aux2.
+
+- Before the first packet nothing is reported (throttle low, sticks centered).
+- No packet for 100 ms reports signal loss every 20 ms, so failsafe works. A new packet restores the link.
+- The source is anything that sends `RcPacket` to UDP 9004, only one sender at a time. Joystick and scripted senders are interchangeable.
+
+### Joystick bridge
+
+`sim/tools/rc_bridge.py` reads a joystick with evdev and sends `RcPacket` at 100 Hz. It runs in the `sim` image,
+`/dev/input` is passed to the container, so plug in the joystick before starting it. Your user must be in the `input` group.
+
+```
+bin/rc.sh --list                 # joysticks and axes
+bin/rc.sh                        # first joystick with 4+ axes, default mapping
+bin/rc.sh --name Radiomaster -v  # select by name, print channels
+bin/rc.sh --map "roll=ABS_X,pitch=-ABS_Y,throttle=-ABS_Z,yaw=ABS_RZ" --aux "aux1=BTN_TRIGGER"
+```
+
+Default mapping (gamepad, mode 2): left stick throttle/yaw, right stick roll/pitch, a leading `-` inverts an axis.
+Aux channels are toggled by buttons (default: aux1 `BTN_SOUTH` is arm, aux2 `BTN_EAST` is angle).
+When the joystick disconnects the bridge exits, the firmware goes into failsafe.
+
 ## Commands
 
 ```
 pio run -e sitl              # build firmware SITL
 .pio/build/sitl/program      # run it, listens on UDP 9003/9004, sends motors to 127.0.0.1:9002
 bin/sim.sh                   # Gazebo with GUI in Docker, default world quadcopter.sdf
+bin/rc.sh                    # joystick bridge (needs the firmware or any UDP 9004 listener)
 bin/sim.sh <world.sdf>       # other world, looked up in gz-sim resources and ./sim
 docker compose --profile sim build sim   # rebuild the Gazebo image only
 docker compose --profile sim run --rm sim bash   # shell inside the image
