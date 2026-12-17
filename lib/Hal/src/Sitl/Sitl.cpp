@@ -26,6 +26,7 @@ struct Tick
 
 EventLoop events;
 Link link;
+TcpSerial serial;
 Tick tick;
 
 void onTick(int, void* arg)
@@ -35,6 +36,11 @@ void onTick(int, void* arg)
 }
 
 } // namespace
+
+TcpSerial& getSerial()
+{
+  return serial;
+}
 
 Link& getLink()
 {
@@ -66,7 +72,7 @@ bool begin()
   std::signal(SIGINT, onSignal);
   std::signal(SIGTERM, onSignal);
   stopRequested = 0;
-  return events.begin() && link.begin(events);
+  return events.begin() && link.begin(events) && serial.begin(events, PORT_MSP);
 }
 
 int run(LoopFunction loop, uint32_t rateHz)

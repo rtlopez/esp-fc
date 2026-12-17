@@ -13,6 +13,7 @@ Everything, including the Gazebo GUI, runs in Docker. Linux only.
 | Motor output | done, `EscDriverSitl` sends `MotorPacket` |
 | Sensors (gyro, accel, baro) from simulator state | done, `GyroSitl`, `BaroSitl` |
 | RC input (`InputSitl`, UDP 9004) | done |
+| MSP over TCP 5761 (Configurator) | done |
 | Joystick bridge `sim/tools/rc_bridge.py` | done, in Docker |
 | Gazebo plugin and quad model | todo |
 
@@ -48,7 +49,6 @@ Binary structs over UDP, modelled after Betaflight SITL (no framing, no versioni
 | 9003 | sim -> FC | state: timestamp, gyro, accel, quaternion, velocity, position, pressure (`double`) |
 | 9004 | sim -> FC | RC channels: timestamp + `uint16[16]` |
 
-MSP is planned over TCP, so the Configurator can connect.
 The structures must be shared between firmware and plugin, so the layout stays identical.
 
 ## Sensors
@@ -63,8 +63,22 @@ The structures must be shared between firmware and plugin, so the layout stays i
   currently identity. Roll and pitch were checked to be consistent between gyro and accelerometer, yaw needs a magnetometer to verify.
 - Timing: last received state is used, no interpolation. Gyro rate is reported as 1 kHz.
 - Baro: pressure comes from the packet (the plugin has to compute it from altitude), temperature is fixed.
-  The baro is used only when `baro_dev` is not `NONE` (the default), like on real boards.
+  It is enabled by default for SITL (`ESPFC_BARO_DEV` in `TargetSitl.h`).
 - No magnetometer yet.
+
+## MSP over TCP
+
+The firmware listens on `127.0.0.1:5761` (loopback only) and serves MSP on its first serial port, so the Betaflight Configurator can connect.
+Use the desktop Configurator, manual connection, `tcp://127.0.0.1:5761`. One client at a time, a new connection replaces the previous one.
+Without a client the output is dropped. Implemented by `TcpSerial` on the same epoll loop, exposed to the firmware as `Hal::SerialUart` 0.
+
+`env:sitl` is built with `-funsigned-char` like the embedded targets, the MSP parser takes `char` and breaks on bytes above 127
+(commands like `MSP_STATUS_EX` got no answer and the Configurator hung).
+The Configurator may report that the accelerometer is not calibrated: the firmware does so while the accel bias is exactly zero,
+which stays true for an ideal simulated accelerometer even after calibration. A real Gazebo IMU has a small offset, so it clears there.
+
+Target defaults: `TargetSitl.h` sets `ESPFC_OUTPUT_PROTOCOL` (PWM, so the motors can arm) and `ESPFC_BARO_DEV` (baro enabled);
+other targets keep the previous defaults.
 
 ## RC input
 
@@ -92,6 +106,11 @@ bin/rc.sh --map "roll=ABS_X,pitch=-ABS_Y,throttle=-ABS_Z,yaw=ABS_RZ" --aux "aux1
 Default mapping (gamepad, mode 2): left stick throttle/yaw, right stick roll/pitch, a leading `-` inverts an axis.
 Aux channels are toggled by buttons (default: aux1 `BTN_SOUTH` is arm, aux2 `BTN_EAST` is angle).
 When the joystick disconnects the bridge exits, the firmware goes into failsafe.
+
+## Smoke test
+
+`python3 sim/tools/sitl_smoke.py [program]` starts the firmware, plays the simulator (state and rc over UDP) and checks MSP over TCP,
+sensors, arming, motor output and a clean exit. Run it after `pio run -e sitl`.
 
 ## Commands
 

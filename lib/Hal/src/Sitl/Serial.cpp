@@ -1,6 +1,7 @@
 #if defined(ESPFC_SITL)
 
 #include "Hal/Serial.hpp"
+#include "Context.hpp"
 
 namespace Hal {
 
@@ -17,44 +18,47 @@ void SerialUart::updateBaudRate(int baud) {}
 
 int SerialUart::available()
 {
-  return 0;
+  return Sitl::getSerial().available();
 }
 
 int SerialUart::read()
 {
-  return -1;
+  return Sitl::getSerial().read();
 }
 
 size_t SerialUart::readMany(uint8_t* c, size_t l)
 {
-  return 0;
+  return Sitl::getSerial().readMany(c, l);
 }
 
 int SerialUart::peek()
 {
-  return -1;
+  return Sitl::getSerial().peek();
 }
 
-void SerialUart::flush() {}
+void SerialUart::flush()
+{
+  Sitl::getSerial().flush();
+}
 
 size_t SerialUart::write(uint8_t c)
 {
-  return 1;
+  return Sitl::getSerial().write(&c, 1);
 }
 
 size_t SerialUart::write(const uint8_t* c, size_t l)
 {
-  return l;
+  return Sitl::getSerial().write(c, l);
 }
 
 int SerialUart::availableForWrite()
 {
-  return SERIAL_TX_BUF_LEN;
+  return Sitl::getSerial().availableForWrite();
 }
 
 bool SerialUart::isTxFifoEmpty()
 {
-  return true;
+  return Sitl::getSerial().isTxEmpty();
 }
 
 } // namespace Hal
