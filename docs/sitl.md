@@ -11,7 +11,7 @@ Everything, including the Gazebo GUI, runs in Docker. Linux only.
 | `env:sitl` firmware build (`Hal::Sitl`) | builds and runs, loop at 1 kHz |
 | UDP link firmware <-> Gazebo (`Hal::Sitl::Link`) | state/rc received, motors sent |
 | Motor output | done, `EscDriverSitl` sends `MotorPacket` |
-| Sensors (gyro, accel, baro) from simulator state | todo |
+| Sensors (gyro, accel, baro) from simulator state | done, `GyroSitl`, `BaroSitl` |
 | RC input from simulator | todo |
 | Gazebo plugin and quad model | todo |
 
@@ -50,17 +50,20 @@ Binary structs over UDP, modelled after Betaflight SITL (no framing, no versioni
 MSP is planned over TCP, so the Configurator can connect.
 The structures must be shared between firmware and plugin, so the layout stays identical.
 
-## Sensors (next step)
+## Sensors
 
-Gyro, accelerometer and barometer are currently stubs, so the firmware sees no motion.
-The plan is to add virtual sensor devices, available only for `ESPFC_SITL`, that read the latest `StatePacket` from `Link`
-(accessed inside Hal through `Sitl::getLink()`) and feed the regular sensor pipeline, so the rest of the firmware is untouched.
-Things to take care of:
+`GyroSitl` (gyro and accelerometer) and `BaroSitl` are virtual devices available only for `ESPFC_SITL`.
+`Hardware.cpp` selects them instead of bus detection. They read the latest `StatePacket` through `Hal::Sitl::state()`
+(gravity at rest until the first packet) and use a `NullBus` placeholder, because the firmware expects every device to have a bus.
 
-- units: simulator sends rad/s and m/s^2 (SI), device drivers deliver raw sensor counts and scales,
-- axes: simulator frame (ENU/NED) has to be mapped to the firmware body frame, check with synthetic data before flying,
-- timing: the state arrives asynchronously from the 1 kHz loop, the last received value is used, no interpolation yet,
-- baro: pressure is taken from the packet, temperature can be fixed.
+- Units: SI values from the simulator are converted to raw `int16` using the fixed scales of the sensors (2000 dps, 16 g),
+  see `Device/Sitl/SensorConvert.hpp`, covered by `test/test_sitl`.
+- Axes: the simulator sends the body frame as x forward, y left, z up. The mapping to the firmware frame is `mapAxes()`,
+  currently identity. Roll and pitch were checked to be consistent between gyro and accelerometer, yaw needs a magnetometer to verify.
+- Timing: last received state is used, no interpolation. Gyro rate is reported as 1 kHz.
+- Baro: pressure comes from the packet (the plugin has to compute it from altitude), temperature is fixed.
+  The baro is used only when `baro_dev` is not `NONE` (the default), like on real boards.
+- No magnetometer yet.
 
 ## Commands
 

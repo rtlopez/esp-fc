@@ -2,6 +2,7 @@
 #include "Device/Baro/BaroBMP085.hpp"
 #include "Device/Baro/BaroBMP280.hpp"
 #include "Device/Baro/BaroSPL06.hpp"
+#include "Device/Baro/BaroSitl.hpp"
 #include "Device/BaroDevice.hpp"
 #include "Device/Gyro/GyroBMI160.hpp"
 #include "Device/Gyro/GyroICM20602.hpp"
@@ -11,6 +12,7 @@
 #include "Device/Gyro/GyroMPU6050.hpp"
 #include "Device/Gyro/GyroMPU6500.hpp"
 #include "Device/Gyro/GyroMPU9250.hpp"
+#include "Device/Gyro/GyroSitl.hpp"
 #include "Device/GyroDevice.hpp"
 #include "Device/Mag/MagAK8963.hpp"
 #include "Device/Mag/MagHMC5883L.hpp"
@@ -38,6 +40,10 @@ static Espfc::Device::Mag::MagAK8963 ak8963;
 static Espfc::Device::Baro::BaroBMP085 bmp085;
 static Espfc::Device::Baro::BaroBMP280 bmp280;
 static Espfc::Device::Baro::BaroSPL06 spl06;
+#if defined(ESPFC_SITL)
+static Espfc::Device::Gyro::GyroSitl gyroSitl;
+static Espfc::Device::Baro::BaroSitl baroSitl;
+#endif
 } // namespace
 
 namespace Espfc {
@@ -134,6 +140,9 @@ void Hardware::detectGyro()
     if (detectedGyro && detectedGyro->hasAuxI2C()) gyroSlaveBus.begin(_i2cBus, detectedGyro->getAddress());
   }
 #endif
+#if defined(ESPFC_SITL)
+  if (gyroSitl.begin(nullptr)) detectedGyro = &gyroSitl;
+#endif
   if (!detectedGyro) return;
 
   detectedGyro->setDLPFMode(_model.config.gyro.dlpf);
@@ -199,6 +208,9 @@ void Hardware::detectBaro()
     if (!detectedBaro && detectDevice(spl06, &gyroSlaveBus)) detectedBaro = &spl06;
   }
 
+#if defined(ESPFC_SITL)
+  if (baroSitl.begin(nullptr)) detectedBaro = &baroSitl;
+#endif
   _model.state.baro.dev = detectedBaro;
   _model.state.baro.present = (bool)detectedBaro;
 }

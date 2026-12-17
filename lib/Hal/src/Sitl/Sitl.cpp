@@ -41,6 +41,11 @@ Link& getLink()
   return link;
 }
 
+const StatePacket& state()
+{
+  return link.state();
+}
+
 bool begin()
 {
   std::signal(SIGINT, onSignal);

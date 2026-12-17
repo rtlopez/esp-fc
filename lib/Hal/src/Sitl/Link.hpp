@@ -20,6 +20,8 @@ struct LinkConfig
 class Link
 {
 public:
+  Link();
+
   bool begin(EventLoop& loop, const LinkConfig& conf = LinkConfig());
   void end();
 

@@ -4,6 +4,12 @@
 
 namespace Hal::Sitl {
 
+Link::Link()
+{
+  _state.accel[2] = 9.80665;
+  _state.orientation[0] = 1.0;
+}
+
 bool Link::begin(EventLoop& loop, const LinkConfig& conf)
 {
   end();
