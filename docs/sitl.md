@@ -133,12 +133,13 @@ Set `VIDEO_GID` / `RENDER_GID` manually when running `docker compose` without th
 `sim/plugin/` contains a Gazebo system plugin (`espfc::EspFcSitlPlugin`), built with CMake inside the `espfc-sim` image.
 It includes `Hal/Sitl/Protocol.hpp` from the firmware tree (mounted read-only at `/opt/espfc/include`).
 It sends a `StatePacket` to UDP 9003 after every simulation step (gyro and accel in the body frame FLU, accel as specific
-force, pressure from the ISA formula) and receives `MotorPacket` on UDP 9002. Applying motor forces to the model is not
-implemented yet. The link is the model's canonical link, or `<link_name>` if given.
+force, pressure from the ISA formula) and receives `MotorPacket` on UDP 9002. Each motor produces thrust `max_thrust * m^2` along body z (first-order lag, `time_constant`) and a reaction yaw torque
+`torque_coeff * thrust`. Motors are in the firmware QUADX order (RR, FR, RL, FL), props-in spin directions as in Betaflight.
+Plugin parameters (`max_thrust`, `torque_coeff`, `arm_length`, `time_constant`) are set in the model SDF. The link is the model's canonical link, or `<link_name>` if given.
 
 ```bash
 bin/sim-build.sh                                   # -> sim/plugin/build/libEspFcSitlPlugin.so
-bin/sim.sh plugin_test.sdf                         # world with a dummy model using the plugin
+bin/sim.sh espfc_quad.sdf                          # ground plane + sim/models/espfc_quad (0.6 kg, 8 N per motor)
 ```
 
 Plugin usage in SDF, inside a `<model>`:

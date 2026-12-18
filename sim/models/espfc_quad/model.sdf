@@ -1,0 +1,64 @@
+<?xml version="1.0"?>
+<sdf version="1.9">
+  <model name="espfc_quad">
+    <pose>0 0 0.05 0 0 0</pose>
+    <link name="base_link">
+      <inertial>
+        <mass>0.6</mass>
+        <inertia>
+          <ixx>0.003</ixx><iyy>0.003</iyy><izz>0.005</izz>
+          <ixy>0</ixy><ixz>0</ixz><iyz>0</iyz>
+        </inertia>
+      </inertial>
+      <collision name="body">
+        <geometry><box><size>0.22 0.22 0.05</size></box></geometry>
+      </collision>
+      <visual name="body">
+        <geometry><box><size>0.10 0.10 0.04</size></box></geometry>
+        <material><ambient>0.2 0.2 0.2 1</ambient><diffuse>0.2 0.2 0.2 1</diffuse></material>
+      </visual>
+      <visual name="arm_a">
+        <pose>0 0 0 0 0 0.7854</pose>
+        <geometry><box><size>0.31 0.015 0.01</size></box></geometry>
+        <material><ambient>0.1 0.1 0.1 1</ambient><diffuse>0.1 0.1 0.1 1</diffuse></material>
+      </visual>
+      <visual name="arm_b">
+        <pose>0 0 0 0 0 -0.7854</pose>
+        <geometry><box><size>0.31 0.015 0.01</size></box></geometry>
+        <material><ambient>0.1 0.1 0.1 1</ambient><diffuse>0.1 0.1 0.1 1</diffuse></material>
+      </visual>
+      <visual name="front">
+        <pose>0.06 0 0.025 0 0 0</pose>
+        <geometry><box><size>0.04 0.04 0.01</size></box></geometry>
+        <material><ambient>0.9 0.1 0.1 1</ambient><diffuse>0.9 0.1 0.1 1</diffuse></material>
+      </visual>
+      <visual name="rotor_rr">
+        <pose>-0.11 -0.11 0.01 0 0 0</pose>
+        <geometry><cylinder><radius>0.063</radius><length>0.004</length></cylinder></geometry>
+        <material><ambient>0.5 0.5 0.5 0.6</ambient><diffuse>0.5 0.5 0.5 0.6</diffuse></material>
+      </visual>
+      <visual name="rotor_fr">
+        <pose>0.11 -0.11 0.01 0 0 0</pose>
+        <geometry><cylinder><radius>0.063</radius><length>0.004</length></cylinder></geometry>
+        <material><ambient>0.5 0.5 0.5 0.6</ambient><diffuse>0.5 0.5 0.5 0.6</diffuse></material>
+      </visual>
+      <visual name="rotor_rl">
+        <pose>-0.11 0.11 0.01 0 0 0</pose>
+        <geometry><cylinder><radius>0.063</radius><length>0.004</length></cylinder></geometry>
+        <material><ambient>0.5 0.5 0.5 0.6</ambient><diffuse>0.5 0.5 0.5 0.6</diffuse></material>
+      </visual>
+      <visual name="rotor_fl">
+        <pose>0.11 0.11 0.01 0 0 0</pose>
+        <geometry><cylinder><radius>0.063</radius><length>0.004</length></cylinder></geometry>
+        <material><ambient>0.5 0.5 0.5 0.6</ambient><diffuse>0.5 0.5 0.5 0.6</diffuse></material>
+      </visual>
+    </link>
+    <plugin filename="libEspFcSitlPlugin.so" name="espfc::EspFcSitlPlugin">
+      <link_name>base_link</link_name>
+      <max_thrust>8.0</max_thrust>
+      <torque_coeff>0.016</torque_coeff>
+      <arm_length>0.11</arm_length>
+      <time_constant>0.03</time_constant>
+    </plugin>
+  </model>
+</sdf>

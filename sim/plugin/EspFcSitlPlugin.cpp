@@ -1,6 +1,7 @@
 #include "EspFcSitlPlugin.hpp"
 
 #include <arpa/inet.h>
+#include <algorithm>
 #include <cerrno>
 #include <chrono>
 #include <cmath>
@@ -33,6 +34,14 @@ double pressureAt(double altitude)
   return SEA_LEVEL_PRESSURE * std::pow(1.0 - 2.25577e-5 * altitude, 5.25588);
 }
 
+// Quad-X in firmware motor order (RR, FR, RL, FL), body frame FLU, spin: +1 CCW, -1 CW seen from above
+struct MotorLayout
+{
+  double x, y, spin;
+};
+
+constexpr MotorLayout MOTORS[Hal::Sitl::MOTOR_COUNT] = {{-1, -1, 1}, {1, -1, -1}, {-1, 1, -1}, {1, 1, 1}};
+
 } // namespace
 
 struct EspFcSitlPlugin::Impl
@@ -43,6 +52,11 @@ struct EspFcSitlPlugin::Impl
   int motorFd = -1;
   sockaddr_in stateAddr{};
   Hal::Sitl::MotorPacket motors{};
+  double output[Hal::Sitl::MOTOR_COUNT] = {};
+  double maxThrust = 8.0;     // N per motor
+  double torqueCoeff = 0.016; // yaw torque per thrust, m
+  double armLength = 0.11;    // motor offset along x and y, m
+  double timeConstant = 0.03; // motor response, s
   uint64_t motorCount = 0;
   uint64_t stateCount = 0;
 
@@ -82,6 +96,27 @@ struct EspFcSitlPlugin::Impl
       motors = pkt;
       motorCount++;
     }
+  }
+
+  void applyMotors(const gz::sim::UpdateInfo& info, gz::sim::EntityComponentManager& ecm)
+  {
+    auto pose = link.WorldPose(ecm);
+    if (!pose) return;
+
+    const double dt = std::chrono::duration<double>(info.dt).count();
+    const double alpha = dt / (timeConstant + dt);
+    gz::math::Vector3d force, torque;
+    for (size_t i = 0; i < Hal::Sitl::MOTOR_COUNT; i++)
+    {
+      const double cmd = std::clamp(static_cast<double>(motors.motor[i]), 0.0, 1.0);
+      output[i] += alpha * (cmd - output[i]);
+      const double thrust = maxThrust * output[i] * output[i];
+      const gz::math::Vector3d f(0, 0, thrust);
+      const gz::math::Vector3d pos(MOTORS[i].x * armLength, MOTORS[i].y * armLength, 0);
+      force += f;
+      torque += pos.Cross(f) + gz::math::Vector3d(0, 0, -MOTORS[i].spin * torqueCoeff * thrust);
+    }
+    link.AddWorldWrench(ecm, pose->Rot().RotateVector(force), pose->Rot().RotateVector(torque));
   }
 
   void sendState(const gz::sim::UpdateInfo& info, const gz::sim::EntityComponentManager& ecm)
@@ -140,6 +175,13 @@ void EspFcSitlPlugin::Configure(const gz::sim::Entity& entity, const std::shared
     gzerr << "EspFcSitlPlugin: link not found" << std::endl;
     return;
   }
+  if (sdf)
+  {
+    _impl->maxThrust = sdf->Get<double>("max_thrust", _impl->maxThrust).first;
+    _impl->torqueCoeff = sdf->Get<double>("torque_coeff", _impl->torqueCoeff).first;
+    _impl->armLength = sdf->Get<double>("arm_length", _impl->armLength).first;
+    _impl->timeConstant = sdf->Get<double>("time_constant", _impl->timeConstant).first;
+  }
   _impl->link = gz::sim::Link(linkEntity);
   _impl->link.EnableVelocityChecks(ecm, true);
   _impl->link.EnableAccelerationChecks(ecm, true);
@@ -154,10 +196,11 @@ void EspFcSitlPlugin::Configure(const gz::sim::Entity& entity, const std::shared
         << Hal::Sitl::PORT_STATE << ", motor udp/" << Hal::Sitl::PORT_MOTOR << ")" << std::endl;
 }
 
-void EspFcSitlPlugin::PreUpdate(const gz::sim::UpdateInfo& info, gz::sim::EntityComponentManager&)
+void EspFcSitlPlugin::PreUpdate(const gz::sim::UpdateInfo& info, gz::sim::EntityComponentManager& ecm)
 {
   if (info.paused || _impl->motorFd < 0) return;
   _impl->receiveMotors();
+  _impl->applyMotors(info, ecm);
 }
 
 void EspFcSitlPlugin::PostUpdate(const gz::sim::UpdateInfo& info, const gz::sim::EntityComponentManager& ecm)
