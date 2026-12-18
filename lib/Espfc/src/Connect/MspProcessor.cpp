@@ -121,7 +121,7 @@ namespace Espfc::Connect {
 
 MspProcessor::MspProcessor(Model& model): _model(model) {}
 
-bool MspProcessor::parse(char c, MspMessage& msg)
+bool MspProcessor::parse(uint8_t c, MspMessage& msg)
 {
   _parser.parse(c, msg);
 

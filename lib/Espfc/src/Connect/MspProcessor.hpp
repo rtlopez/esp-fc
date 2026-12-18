@@ -12,7 +12,7 @@ class MspProcessor
 {
 public:
   MspProcessor(Model& model);
-  bool parse(char c, MspMessage& msg);
+  bool parse(uint8_t c, MspMessage& msg);
   void processCommand(MspMessage& m, MspResponse& r, Stream::ReadWritable& s);
   void processEsc4way();
   void processRestart();
