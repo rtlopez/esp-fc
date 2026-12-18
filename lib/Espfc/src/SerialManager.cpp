@@ -262,7 +262,7 @@ void SerialManager::processMsp(SerialPortState& ss)
   uint8_t buff[64] = {0};
   len = std::min(len, (size_t)sizeof(buff));
   ss.stream->readMany(buff, len);
-  char* c = (char*)&buff[0];
+  const uint8_t* c = &buff[0];
   while (len--)
   {
     bool consumed = _msp.parse(*c, ss.mspRequest);
