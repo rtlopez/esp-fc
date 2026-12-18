@@ -47,3 +47,4 @@ __pycache__
 /coverage/
 AGENTS.local.md
 sim/plugin/build/
+build/

@@ -40,7 +40,7 @@ struct MotorLayout
   double x, y, spin;
 };
 
-constexpr MotorLayout MOTORS[Hal::Sitl::MOTOR_COUNT] = {{-1, -1, 1}, {1, -1, -1}, {-1, 1, -1}, {1, 1, 1}};
+constexpr MotorLayout MOTORS[Hal::Sitl::MOTOR_COUNT] = {{-1, -1, -1}, {1, -1, 1}, {-1, 1, 1}, {1, 1, -1}};
 
 } // namespace
 

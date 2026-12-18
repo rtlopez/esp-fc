@@ -134,7 +134,7 @@ Set `VIDEO_GID` / `RENDER_GID` manually when running `docker compose` without th
 It includes `Hal/Sitl/Protocol.hpp` from the firmware tree (mounted read-only at `/opt/espfc/include`).
 It sends a `StatePacket` to UDP 9003 after every simulation step (gyro and accel in the body frame FLU, accel as specific
 force, pressure from the ISA formula) and receives `MotorPacket` on UDP 9002. Each motor produces thrust `max_thrust * m^2` along body z (first-order lag, `time_constant`) and a reaction yaw torque
-`torque_coeff * thrust`. Motors are in the firmware QUADX order (RR, FR, RL, FL), props-in spin directions as in Betaflight.
+`torque_coeff * thrust`. Motors are in the firmware QUADX order (RR, FR, RL, FL), spin directions chosen so the firmware yaw mixer is stable (RR and FL clockwise, FR and RL counter-clockwise).
 Plugin parameters (`max_thrust`, `torque_coeff`, `arm_length`, `time_constant`) are set in the model SDF. The link is the model's canonical link, or `<link_name>` if given.
 
 ```bash
@@ -147,3 +147,22 @@ Plugin usage in SDF, inside a `<model>`:
 ```xml
 <plugin filename="libEspFcSitlPlugin.so" name="espfc::EspFcSitlPlugin"/>
 ```
+
+## Closed-loop test
+
+`bin/sim-flight.sh` runs the whole demo with the Gazebo GUI (firmware, world and `flight_test.py`), Ctrl+C stops it.
+The manual steps are below.
+
+`sim/tools/flight_test.py` arms the firmware over UDP RC (aux1 = arm, aux2 = 1500 for angle mode), ramps the throttle and
+prints altitude, attitude, motors and arming blockers read over MSP. Start the firmware first, then the headless simulator:
+
+```bash
+.pio/build/sitl/program &
+docker compose --profile sim run --rm sim gz sim -s -r --iterations 25000 espfc_quad.sdf &
+sim/tools/flight_test.py 1405
+```
+
+Notes:
+- Do not start the firmware long before the RC source. Without RC frames for `rescue_config_delay` (30 s) the firmware enters
+  rescue config mode and stays disarmed (`REBOOT_REQUIRED`) until restarted.
+- With `ESPFC_DEV_PRESET_MODES`, aux2 above 1700 enables ALTHOLD, use 1300-1700 for plain angle mode.
