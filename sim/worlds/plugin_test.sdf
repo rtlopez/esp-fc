@@ -1,8 +1,10 @@
 <?xml version="1.0"?>
 <sdf version="1.9">
   <world name="plugin_test">
+    <physics name="1ms" type="ode"><max_step_size>0.001</max_step_size><real_time_factor>1.0</real_time_factor></physics>
+    <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics"/>
     <model name="quad">
-      <link name="base"><inertial><mass>1</mass></inertial></link>
+      <link name="base"><inertial><mass>1</mass><inertia><ixx>0.01</ixx><iyy>0.01</iyy><izz>0.02</izz></inertia></inertial></link>
       <plugin filename="libEspFcSitlPlugin.so" name="espfc::EspFcSitlPlugin"/>
     </model>
   </world>

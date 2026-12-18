@@ -128,11 +128,13 @@ docker compose --profile sim run --rm sim bash   # shell inside the image
 On first run the X3 UAV model is downloaded from Gazebo Fuel, so internet access is needed.
 Set `VIDEO_GID` / `RENDER_GID` manually when running `docker compose` without the script.
 
-## Gazebo plugin (skeleton)
+## Gazebo plugin
 
 `sim/plugin/` contains a Gazebo system plugin (`espfc::EspFcSitlPlugin`), built with CMake inside the `espfc-sim` image.
 It includes `Hal/Sitl/Protocol.hpp` from the firmware tree (mounted read-only at `/opt/espfc/include`).
-For now it only attaches to a model and logs; UDP state/motor exchange is not implemented yet.
+It sends a `StatePacket` to UDP 9003 after every simulation step (gyro and accel in the body frame FLU, accel as specific
+force, pressure from the ISA formula) and receives `MotorPacket` on UDP 9002. Applying motor forces to the model is not
+implemented yet. The link is the model's canonical link, or `<link_name>` if given.
 
 ```bash
 bin/sim-build.sh                                   # -> sim/plugin/build/libEspFcSitlPlugin.so
