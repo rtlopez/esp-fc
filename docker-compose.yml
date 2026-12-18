@@ -37,6 +37,7 @@ services:
       - /tmp/.X11-unix:/tmp/.X11-unix
       - ${XAUTHORITY:-${HOME}/.Xauthority}:/tmp/.Xauthority:ro
       - ./sim:/sim
+      - ./lib/Hal/include:/opt/espfc/include:ro
       - sim-home:/home/ubuntu
     working_dir: /sim
 

@@ -127,3 +127,20 @@ docker compose --profile sim run --rm sim bash   # shell inside the image
 `bin/sim.sh` detects `video` and `render` group ids and uses `XAUTHORITY`. GUI goes through X11 (XWayland works).
 On first run the X3 UAV model is downloaded from Gazebo Fuel, so internet access is needed.
 Set `VIDEO_GID` / `RENDER_GID` manually when running `docker compose` without the script.
+
+## Gazebo plugin (skeleton)
+
+`sim/plugin/` contains a Gazebo system plugin (`espfc::EspFcSitlPlugin`), built with CMake inside the `espfc-sim` image.
+It includes `Hal/Sitl/Protocol.hpp` from the firmware tree (mounted read-only at `/opt/espfc/include`).
+For now it only attaches to a model and logs; UDP state/motor exchange is not implemented yet.
+
+```bash
+bin/sim-build.sh                                   # -> sim/plugin/build/libEspFcSitlPlugin.so
+bin/sim.sh plugin_test.sdf                         # world with a dummy model using the plugin
+```
+
+Plugin usage in SDF, inside a `<model>`:
+
+```xml
+<plugin filename="libEspFcSitlPlugin.so" name="espfc::EspFcSitlPlugin"/>
+```

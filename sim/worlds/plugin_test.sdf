@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<sdf version="1.9">
+  <world name="plugin_test">
+    <model name="quad">
+      <link name="base"><inertial><mass>1</mass></inertial></link>
+      <plugin filename="libEspFcSitlPlugin.so" name="espfc::EspFcSitlPlugin"/>
+    </model>
+  </world>
+</sdf>
