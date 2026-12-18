@@ -122,6 +122,38 @@ void test_msp_v2_parse_payload()
   TEST_ASSERT_EQUAL_UINT8(MSP_STATE_RECEIVED, msg.state);
 }
 
+void test_msp_v1_parse_checksum_high_bit()
+{
+  MspMessage msg;
+  MspParser parser;
+  const uint8_t cmd = 0xB5;
+  const uint8_t crc = 0 ^ cmd;
+  TEST_ASSERT_TRUE(crc >= 0x80);
+  const uint8_t data[] = {'$', 'M', '<', 0, cmd, crc};
+  for (size_t i = 0; i < sizeof(data); i++)
+  {
+    parser.parse(data[i], msg);
+  }
+  TEST_ASSERT_EQUAL_UINT8(crc, msg.checksum);
+  TEST_ASSERT_EQUAL_UINT8(MSP_STATE_RECEIVED, msg.state);
+}
+
+void test_msp_v2_parse_checksum_high_bit()
+{
+  MspMessage msg;
+  MspParser parser;
+  uint8_t data[] = {'$', 'X', '<', MSP_V2_FLAG, 0xB5, 0x00, 0, 0, 0};
+  const uint8_t crc = Utils::crc8_dvb_s2(0, &data[3], 5);
+  TEST_ASSERT_TRUE(crc >= 0x80);
+  data[8] = crc;
+  for (size_t i = 0; i < sizeof(data); i++)
+  {
+    parser.parse(data[i], msg);
+  }
+  TEST_ASSERT_EQUAL_UINT8(crc, msg.checksum2);
+  TEST_ASSERT_EQUAL_UINT8(MSP_STATE_RECEIVED, msg.state);
+}
+
 void test_msp_message_append_bounds()
 {
   MspMessage msg;
@@ -678,6 +710,8 @@ int main(int argc, char** argv)
   RUN_TEST(test_msp_v2_parse_header);
   RUN_TEST(test_msp_v2_parse_no_payload);
   RUN_TEST(test_msp_v2_parse_payload);
+  RUN_TEST(test_msp_v1_parse_checksum_high_bit);
+  RUN_TEST(test_msp_v2_parse_checksum_high_bit);
 
   return UNITY_END();
 }
