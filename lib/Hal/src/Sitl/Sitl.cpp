@@ -6,6 +6,11 @@
 #include "Link.hpp"
 #include "PeriodicTimer.hpp"
 #include <csignal>
+#include <cstdio>
+#include <fstream>
+#include <iterator>
+#include <string>
+#include <string_view>
 
 namespace Hal::Sitl {
 
@@ -28,11 +33,41 @@ EventLoop events;
 Link link;
 TcpSerial serial;
 Tick tick;
+std::string cliScriptText;
 
 void onTick(int, void* arg)
 {
   Tick* t = static_cast<Tick*>(arg);
   if (t->timer.read()) t->loop(); // missed periods are skipped, not replayed
+}
+
+bool readCliFile(const char* path)
+{
+  std::ifstream file{path, std::ios::binary};
+  if (!file)
+  {
+    std::fprintf(stderr, "cannot open cli file: %s\n", path);
+    return false;
+  }
+  cliScriptText.assign(std::istreambuf_iterator<char>{file}, std::istreambuf_iterator<char>{});
+  return true;
+}
+
+bool parseArgs(int argc, char** argv)
+{
+  for (int i = 1; i < argc; i++)
+  {
+    if (std::string_view{argv[i]} == "--cli" && i + 1 < argc)
+    {
+      if (!readCliFile(argv[++i])) return false;
+    }
+    else
+    {
+      std::fprintf(stderr, "usage: %s [--cli <file>]\n", argv[0]);
+      return false;
+    }
+  }
+  return true;
 }
 
 } // namespace
@@ -67,12 +102,18 @@ uint32_t rcAgeMs()
   return link.rcAgeMs();
 }
 
-bool begin()
+bool begin(int argc, char** argv)
 {
+  if (!parseArgs(argc, argv)) return false;
   std::signal(SIGINT, onSignal);
   std::signal(SIGTERM, onSignal);
   stopRequested = 0;
   return events.begin() && link.begin(events) && serial.begin(events, PORT_MSP);
+}
+
+const char* cliScript()
+{
+  return cliScriptText.empty() ? nullptr : cliScriptText.c_str();
 }
 
 int run(LoopFunction loop, uint32_t rateHz)

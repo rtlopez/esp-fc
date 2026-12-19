@@ -107,6 +107,20 @@ Default mapping (gamepad, mode 2): left stick throttle/yaw, right stick roll/pit
 Aux channels are toggled by buttons (default: aux1 `BTN_SOUTH` is arm, aux2 `BTN_EAST` is angle).
 When the joystick disconnects the bridge exits, the firmware goes into failsafe.
 
+### Startup CLI script
+
+`--cli <file>` feeds the file to the CLI as a non-interactive session right after the config is loaded,
+before serial ports, sensors and the mixer are initialized. It is the place for `set` commands that should
+be part of the simulated model, one command per line, `#` starts a comment. Command output goes to stdout,
+so typos are reported as `param not found`.
+
+```
+# sim/config/quadx.txt
+set mixer_type QUADX
+set input_min 1000
+set input_max 2000
+```
+
 ## Smoke test
 
 `python3 sim/tools/sitl_smoke.py [program]` starts the firmware, plays the simulator (state and rc over UDP) and checks MSP over TCP,
@@ -117,6 +131,8 @@ sensors, arming, motor output and a clean exit. Run it after `pio run -e sitl`.
 ```
 pio run -e sitl              # build firmware SITL
 .pio/build/sitl/program      # run it, listens on UDP 9003/9004, sends motors to 127.0.0.1:9002
+.pio/build/sitl/program --cli <file>   # run CLI commands from <file> right after config load,
+                                     # before the rest of initialization (output on stdout)
 bin/sim.sh                   # Gazebo with GUI in Docker, default world quadcopter.sdf
 bin/rc.sh                    # joystick bridge (needs the firmware or any UDP 9004 listener)
 bin/sim.sh <world.sdf>       # other world, looked up in gz-sim resources and ./sim

@@ -20,8 +20,12 @@ uint32_t rcCount();
 uint32_t rcAgeMs();
 
 /// @brief Initialize the simulator link and signal handling, call before run()
+/// @param argc argument count, `--cli <file>` loads CLI commands applied by Espfc::load()
 /// @return false on error
-bool begin();
+bool begin(int argc, char** argv);
+
+/// @brief CLI commands loaded from the `--cli` file, nullptr when not provided
+const char* cliScript();
 
 /// @brief Call loop at a fixed rate, returns on SIGINT/SIGTERM or fatal error.
 /// @return 0 on clean exit, non-zero on error

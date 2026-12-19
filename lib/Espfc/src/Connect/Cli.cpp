@@ -947,6 +947,18 @@ bool Cli::process(const char c, CliCmd& cmd, Stream::Printer& stream)
   return false;
 }
 
+void Cli::processBuffer(const char* buff, Stream::Printer& stream)
+{
+  CliCmd cmd{};
+  process(0x02, cmd, stream); // enter non-interactive session
+  for (const char* c = buff; c && *c; ++c)
+  {
+    process(*c, cmd, stream);
+  }
+  process('\n', cmd, stream); // execute the last line if it has no trailing endl
+  process(0x03, cmd, stream); // leave session
+}
+
 void Cli::parse(CliCmd& cmd)
 {
   const char* DELIM = " \t";

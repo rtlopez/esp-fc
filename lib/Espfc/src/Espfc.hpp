@@ -19,7 +19,7 @@ class Espfc
 public:
   Espfc();
 
-  int load();
+  int load(const char* cliCommands = nullptr, Stream::Writable* cliOut = nullptr);
   int begin();
   int update(bool externalTrigger = false);
   int updateOther();
