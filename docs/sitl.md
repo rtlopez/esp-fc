@@ -8,7 +8,7 @@ Everything, including the Gazebo GUI, runs in Docker. Linux only.
 | Part | State |
 |------|-------|
 | Gazebo Harmonic in Docker with GUI | done |
-| `env:sitl` firmware build (`Hal::Sitl`) | builds and runs, loop at 1 kHz |
+| `env:sitl` firmware build (`Hal::Sitl`) | builds and runs, timer tick at 4 kHz, gyro/loop gated to 1 kHz |
 | UDP link firmware <-> Gazebo (`Hal::Sitl::Link`) | state/rc received, motors sent |
 | Motor output | done, `EscDriverSitl` sends `MotorPacket` |
 | Sensors (gyro, accel, baro) from simulator state | done, `GyroSitl`, `BaroSitl` |

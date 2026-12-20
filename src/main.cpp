@@ -150,6 +150,6 @@ int main(int argc, char** argv)
   if (!Hal::Sitl::begin(argc, argv)) return 1;
   espfc.load(Hal::Sitl::cliScript(), &stdoutSink);
   espfc.begin();
-  return Hal::Sitl::run(loop, 1000);
+  return Hal::Sitl::run(loop, 4000);
 }
 #endif

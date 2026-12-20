@@ -3,3 +3,5 @@
 # async PWM, otherwise sanitize() caps the loop rate to 500 Hz and forces pid_sync 2
 set output_motor_async 1
 set pid_sync 1
+# never enter rescue config mode, no matter how long there is no RC source
+set rescue_config_delay 0
