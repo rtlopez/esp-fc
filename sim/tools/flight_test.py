@@ -7,9 +7,9 @@ import sys
 import time
 
 MSP_STATUS_EX, MSP_MOTOR, MSP_ATTITUDE, MSP_ALTITUDE = 150, 104, 108, 109
-ARM_AT, RAMP_AT, HOVER_AT, CUT_AT, END_AT = 4.0, 5.0, 10.0, 15.0, 20.0
-LIFTOFF_THROTTLE = int(sys.argv[1]) if len(sys.argv) > 1 else 1430
-HOVER_THROTTLE = 1410
+ARM_AT, RAMP_AT, YAW_AT, HOVER_AT, CUT_AT, END_AT = 4.0, 5.0, 7.0, 10.0, 15.0, 20.0
+LIFTOFF_THROTTLE = int(sys.argv[1]) if len(sys.argv) > 1 else 1410
+HOVER_THROTTLE = 1390
 MIN_THROTTLE = 1000
 
 
@@ -31,11 +31,13 @@ def main():
             ch[4] = 2000
             ch[5] = 1500
         if t > RAMP_AT:
-            ch[2] = min(LIFTOFF_THROTTLE, MIN_THROTTLE + int((t - RAMP_AT) * 200))
+            ch[2] = min(LIFTOFF_THROTTLE, MIN_THROTTLE + int((t - RAMP_AT) * 250))
+        if t > YAW_AT:
             ch[3] = 1550
         if t > HOVER_AT:
             ch[2] = HOVER_THROTTLE
         if t > CUT_AT:
+            ch[3] = 1500
             ch[2] = MIN_THROTTLE
         rc.sendto(struct.pack("<d16H", t, *ch), ("127.0.0.1", 9004))
         if t - last_print >= 0.5:

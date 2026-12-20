@@ -19,9 +19,9 @@ int BaroSensor::begin()
   _model.state.baro.rate = rate;
 
   const float dt = 1.0f / rate;
-  const float tau = 0.8f;
+  const float tau = 0.2f; // settles to ~99% within 1s (5 * tau)
   _biasAlpha = 1.0f - expf(-dt / tau);
-  _model.state.baro.altitudeBiasSamples = 3 * rate;
+  _model.state.baro.altitudeBiasSamples = rate;
 
   reload(MODEL_CHANGE_FILTER);
 
