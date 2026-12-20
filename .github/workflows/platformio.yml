@@ -7,6 +7,32 @@ on:
   pull_request:
 
 jobs:
+  version:
+    runs-on: ubuntu-26.04
+    outputs:
+      ver: ${{ steps.v.outputs.ver }}
+      rev: ${{ steps.v.outputs.rev }}
+      base: ${{ steps.v.outputs.base }}
+    steps:
+      - id: v
+        run: |
+          VAR_REV=$(echo ${GITHUB_SHA} | cut -c1-7)
+          if [[ $GITHUB_EVENT_NAME == "pull_request" ]]; then
+            VAR_VER="pr${{ github.event.pull_request.number }}"
+            VAR_BASE="espfc_${VAR_VER}"
+          elif [[ $GITHUB_REF == refs/tags/* ]]; then
+            VAR_VER="${GITHUB_REF#refs/tags/}"
+            VAR_BASE="espfc_${VAR_VER}"
+          else
+            VAR_VER="0.0.0"
+            VAR_BASE="espfc_${VAR_REV}"
+          fi
+          echo VERSION=$VAR_VER
+          echo REVISION=$VAR_REV
+          echo "ver=$VAR_VER" >> $GITHUB_OUTPUT
+          echo "rev=$VAR_REV" >> $GITHUB_OUTPUT
+          echo "base=$VAR_BASE" >> $GITHUB_OUTPUT
+
   test:
     runs-on: ubuntu-26.04
     steps:
@@ -28,8 +54,12 @@ jobs:
         run: platformio test -e native
 
   build:
-    needs: test
+    needs: [test, version]
     runs-on: ubuntu-26.04
+    env:
+      build_ver: ${{ needs.version.outputs.ver }}
+      build_rev: ${{ needs.version.outputs.rev }}
+      build_name: ${{ needs.version.outputs.base }}_${{ matrix.target.name }}
     strategy:
       matrix:
         target:
@@ -55,26 +85,6 @@ jobs:
           python-version: '3.14'
       - name: Install Dependencies
         run: pip install --upgrade platformio
-
-      - name: Extract Version
-        run: |
-          VAR_REV=$(echo ${GITHUB_SHA} | cut -c1-7)
-          if [[ $GITHUB_EVENT_NAME == "pull_request" ]]; then
-            VAR_VER="pr${{ github.event.pull_request.number }}"
-            VAR_NAME="espfc_${VAR_VER}_${{ matrix.target.name }}"
-          elif [[ $GITHUB_REF == refs/tags/* ]]; then
-            VAR_VER="${GITHUB_REF#refs/tags/}"
-            VAR_NAME="espfc_${VAR_VER}_${{ matrix.target.name }}"
-          else
-            VAR_VER="0.0.0"
-            VAR_NAME="espfc_${VAR_REV}_${{ matrix.target.name }}"
-          fi
-          echo VERSION=$VAR_VER
-          echo REVISION=$VAR_REV
-          echo FILENAME=$VAR_NAME
-          echo "build_ver=${VAR_VER}" >> $GITHUB_ENV
-          echo "build_rev=${VAR_REV}" >> $GITHUB_ENV
-          echo "build_name=${VAR_NAME}" >> $GITHUB_ENV
 
       - name: Build Target
         run: |
@@ -102,8 +112,12 @@ jobs:
           path: .pio/build/${{ env.build_name }}_0x00.bin
 
   sitl:
-    needs: test
+    needs: [test, version]
     runs-on: ubuntu-26.04
+    env:
+      build_ver: ${{ needs.version.outputs.ver }}
+      build_rev: ${{ needs.version.outputs.rev }}
+      build_name: ${{ needs.version.outputs.base }}_sitl
     steps:
       - uses: actions/checkout@v6
       - name: Cache Pio
@@ -120,26 +134,6 @@ jobs:
       - name: Install Dependencies
         run: pip install --upgrade platformio
 
-      - name: Extract Version
-        run: |
-          VAR_REV=$(echo ${GITHUB_SHA} | cut -c1-7)
-          if [[ $GITHUB_EVENT_NAME == "pull_request" ]]; then
-            VAR_VER="pr${{ github.event.pull_request.number }}"
-            VAR_NAME="espfc_${VAR_VER}_sitl"
-          elif [[ $GITHUB_REF == refs/tags/* ]]; then
-            VAR_VER="${GITHUB_REF#refs/tags/}"
-            VAR_NAME="espfc_${VAR_VER}_sitl"
-          else
-            VAR_VER="0.0.0"
-            VAR_NAME="espfc_${VAR_REV}_sitl"
-          fi
-          echo VERSION=$VAR_VER
-          echo REVISION=$VAR_REV
-          echo FILENAME=$VAR_NAME
-          echo "build_ver=${VAR_VER}" >> $GITHUB_ENV
-          echo "build_rev=${VAR_REV}" >> $GITHUB_ENV
-          echo "build_name=${VAR_NAME}" >> $GITHUB_ENV
-
       - name: Build SITL
         run: |
           platformio run -e sitl
@@ -154,8 +148,10 @@ jobs:
           path: .pio/build/${{ env.build_name }}
 
   plugin:
-    needs: test
+    needs: [test, version]
     runs-on: ubuntu-24.04
+    env:
+      build_name: ${{ needs.version.outputs.base }}_sitl_plugin
     steps:
       - uses: actions/checkout@v6
       - name: Install Dependencies
@@ -166,26 +162,6 @@ jobs:
           echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/pkgs-osrf-archive-keyring.gpg] http://packages.osrfoundation.org/gazebo/ubuntu-stable $(lsb_release -cs) main" | sudo tee /etc/apt/sources.list.d/gazebo-stable.list
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libgz-sim8-dev libgz-plugin2-dev libgz-cmake3-dev libzmq3-dev cppzmq-dev
-
-      - name: Extract Version
-        run: |
-          VAR_REV=$(echo ${GITHUB_SHA} | cut -c1-7)
-          if [[ $GITHUB_EVENT_NAME == "pull_request" ]]; then
-            VAR_VER="pr${{ github.event.pull_request.number }}"
-            VAR_NAME="espfc_${VAR_VER}_sitl_plugin"
-          elif [[ $GITHUB_REF == refs/tags/* ]]; then
-            VAR_VER="${GITHUB_REF#refs/tags/}"
-            VAR_NAME="espfc_${VAR_VER}_sitl_plugin"
-          else
-            VAR_VER="0.0.0"
-            VAR_NAME="espfc_${VAR_REV}_sitl_plugin"
-          fi
-          echo VERSION=$VAR_VER
-          echo REVISION=$VAR_REV
-          echo FILENAME=$VAR_NAME
-          echo "build_ver=${VAR_VER}" >> $GITHUB_ENV
-          echo "build_rev=${VAR_REV}" >> $GITHUB_ENV
-          echo "build_name=${VAR_NAME}" >> $GITHUB_ENV
 
       - name: Build Plugin
         run: |
