@@ -39,7 +39,6 @@ jobs:
           - { name: 'esp32c3', merge: true }
           - { name: 'rp2040',  merge: false }
           - { name: 'rp2350',  merge: false }
-          - { name: 'sitl',    merge: false }
 
     steps:
       - uses: actions/checkout@v6
@@ -101,3 +100,101 @@ jobs:
         with:
           name: "${{ env.build_name }}_0x00.bin"
           path: .pio/build/${{ env.build_name }}_0x00.bin
+
+  sitl:
+    needs: test
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v6
+      - name: Cache Pio
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cache/pip
+            ~/.platformio/.cache
+          key: ${{ runner.os }}-pio
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+      - name: Install Dependencies
+        run: pip install --upgrade platformio
+
+      - name: Extract Version
+        run: |
+          VAR_REV=$(echo ${GITHUB_SHA} | cut -c1-7)
+          if [[ $GITHUB_EVENT_NAME == "pull_request" ]]; then
+            VAR_VER="pr${{ github.event.pull_request.number }}"
+            VAR_NAME="espfc_${VAR_VER}_sitl"
+          elif [[ $GITHUB_REF == refs/tags/* ]]; then
+            VAR_VER="${GITHUB_REF#refs/tags/}"
+            VAR_NAME="espfc_${VAR_VER}_sitl"
+          else
+            VAR_VER="0.0.0"
+            VAR_NAME="espfc_${VAR_REV}_sitl"
+          fi
+          echo VERSION=$VAR_VER
+          echo REVISION=$VAR_REV
+          echo FILENAME=$VAR_NAME
+          echo "build_ver=${VAR_VER}" >> $GITHUB_ENV
+          echo "build_rev=${VAR_REV}" >> $GITHUB_ENV
+          echo "build_name=${VAR_NAME}" >> $GITHUB_ENV
+
+      - name: Build SITL
+        run: |
+          platformio run -e sitl
+          mv .pio/build/sitl/program .pio/build/${{ env.build_name }}
+        env:
+          PLATFORMIO_BUILD_FLAGS: -DESPFC_REVISION=${{ env.build_rev }} -DESPFC_VERSION=${{ env.build_ver }}
+
+      - name: Create Artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.build_name }}
+          path: .pio/build/${{ env.build_name }}
+
+  plugin:
+    needs: test
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - name: Install Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends curl gnupg lsb-release cmake g++
+          sudo curl -fsSL https://packages.osrfoundation.org/gazebo.gpg -o /usr/share/keyrings/pkgs-osrf-archive-keyring.gpg
+          echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/pkgs-osrf-archive-keyring.gpg] http://packages.osrfoundation.org/gazebo/ubuntu-stable $(lsb_release -cs) main" | sudo tee /etc/apt/sources.list.d/gazebo-stable.list
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgz-sim8-dev libgz-plugin2-dev libgz-cmake3-dev
+
+      - name: Extract Version
+        run: |
+          VAR_REV=$(echo ${GITHUB_SHA} | cut -c1-7)
+          if [[ $GITHUB_EVENT_NAME == "pull_request" ]]; then
+            VAR_VER="pr${{ github.event.pull_request.number }}"
+            VAR_NAME="espfc_${VAR_VER}_sitl_plugin"
+          elif [[ $GITHUB_REF == refs/tags/* ]]; then
+            VAR_VER="${GITHUB_REF#refs/tags/}"
+            VAR_NAME="espfc_${VAR_VER}_sitl_plugin"
+          else
+            VAR_VER="0.0.0"
+            VAR_NAME="espfc_${VAR_REV}_sitl_plugin"
+          fi
+          echo VERSION=$VAR_VER
+          echo REVISION=$VAR_REV
+          echo FILENAME=$VAR_NAME
+          echo "build_ver=${VAR_VER}" >> $GITHUB_ENV
+          echo "build_rev=${VAR_REV}" >> $GITHUB_ENV
+          echo "build_name=${VAR_NAME}" >> $GITHUB_ENV
+
+      - name: Build Plugin
+        run: |
+          cmake -S sim/plugin -B sim/plugin/build -DESPFC_HAL_INCLUDE=$PWD/lib/Hal/include -DCMAKE_BUILD_TYPE=Release
+          cmake --build sim/plugin/build -j"$(nproc)"
+          mv sim/plugin/build/libEspFcSitlPlugin.so ${{ env.build_name }}.so
+
+      - name: Create Artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.build_name }}.so
+          path: ${{ env.build_name }}.so
