@@ -121,6 +121,9 @@ set input_min 1000
 set input_max 2000
 ```
 
+`bin/sim-flight.sh` always runs the firmware with `sim/config/sitl.cli`, which currently sets
+`set pid_sync 1` so the pid loop runs at the full 1 kHz gyro rate.
+
 ## Smoke test
 
 `python3 sim/tools/sitl_smoke.py [program]` starts the firmware, plays the simulator (state and rc over UDP) and checks MSP over TCP,

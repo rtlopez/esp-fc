@@ -22,7 +22,7 @@ int BaroSitl::begin(Hal::BusDevice* bus, uint8_t addr)
 
 BaroDeviceType BaroSitl::getType() const
 {
-  return BARO_BMP280;
+  return BARO_VIRTUAL;
 }
 
 float BaroSitl::readTemperature()
@@ -38,7 +38,13 @@ float BaroSitl::readPressure()
 
 int BaroSitl::getDelay(BaroDeviceMode mode) const
 {
-  return 0;
+  switch (mode)
+  {
+    case BARO_MODE_TEMP:
+      return 0;
+    default:
+      return 19500; // like BaroBMP280, gives 50 Hz update rate at 1 kHz gyro
+  }
 }
 
 void BaroSitl::setMode(BaroDeviceMode mode) {}

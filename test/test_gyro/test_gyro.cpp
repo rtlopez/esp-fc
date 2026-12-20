@@ -154,7 +154,8 @@ void test_enum_values()
 {
   static_assert(GYRO_ICM42688 == 9, "GYRO_ICM42688 must equal 9 (append-only rule)");
   static_assert(GYRO_ICM42670P == 10, "GYRO_ICM42670P must equal 10 (append-only rule)");
-  static_assert(GYRO_MAX == 11, "GYRO_MAX must equal 11 after ICM42670P addition");
+  static_assert(GYRO_VIRTUAL == 11, "GYRO_VIRTUAL must equal 11 (append-only rule)");
+  static_assert(GYRO_MAX == 12, "GYRO_MAX must equal 12 after VIRTUAL addition");
   TEST_PASS();
 }
 

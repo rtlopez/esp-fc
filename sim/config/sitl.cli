@@ -1,0 +1,5 @@
+# default SITL config, applied on startup after config load, before init
+# used by bin/sim-flight.sh, apply manually with: .pio/build/sitl/program --cli sim/config/sitl.cli
+# async PWM, otherwise sanitize() caps the loop rate to 500 Hz and forces pid_sync 2
+set output_motor_async 1
+set pid_sync 1

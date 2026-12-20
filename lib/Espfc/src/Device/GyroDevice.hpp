@@ -19,6 +19,7 @@ enum GyroDeviceType : uint8_t
   GYRO_BMI160 = 8,
   GYRO_ICM42688 = 9,
   GYRO_ICM42670P = 10,
+  GYRO_VIRTUAL = 11, // simulated device, SITL only
   GYRO_MAX
 };
 

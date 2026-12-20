@@ -20,7 +20,7 @@ int GyroSitl::begin(Hal::BusDevice* bus, uint8_t addr)
 
 GyroDeviceType GyroSitl::getType() const
 {
-  return GYRO_ICM42688;
+  return GYRO_VIRTUAL;
 }
 
 int GyroSitl::readGyro(VectorInt16& v)

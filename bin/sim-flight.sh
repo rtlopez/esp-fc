@@ -27,7 +27,7 @@ done
 sleep 3
 
 # firmware starts right before RC, otherwise it enters rescue config mode after 30 s without RC
-$FC >/dev/null 2>&1 &
+$FC --cli sim/config/sitl.cli >/dev/null 2>&1 &
 PIDS+=($!)
 sleep 1
 python3 -u sim/tools/flight_test.py "$@"
