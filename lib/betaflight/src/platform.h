@@ -21,6 +21,10 @@
 #define USE_FLASHFS
 #endif
 
+#if defined(USE_BLACKBOX_VIRTUAL) && !defined(MAX)
+#define MAX(a, b) ((a) > (b) ? (a) : (b))
+#endif
+
 #if defined(ESP32S3)
 #define ESPFC_TARGET "ESP32S3"
 #elif defined(ESP32S2)

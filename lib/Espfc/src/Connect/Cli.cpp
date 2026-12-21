@@ -390,7 +390,7 @@ const Cli::Param* Cli::initialize(ModelConfig& c)
 
   static const char* voltageSourceChoices[] = { "NONE", "ADC", nullptr };
   static const char* currentSourceChoices[] = { "NONE", "ADC", nullptr };
-  static const char* blackboxDevChoices[] = { "NONE", "FLASH", "SD_CARD", "SERIAL", nullptr };
+  static const char* blackboxDevChoices[] = { "NONE", "FLASH", "SD_CARD", "SERIAL", "VIRTUAL", nullptr };
   static const char* blackboxModeChoices[] = { "NORMAL", "TEST", "ALWAYS", nullptr };
   static const char* ledTypeChoices[] = { "SIMPLE", "STRIP", nullptr };
   static const char* simplifiedTunigModeChoices[] = { "OFF", "RP", "RPY", nullptr };

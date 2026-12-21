@@ -5,3 +5,5 @@ set output_motor_async 1
 set pid_sync 1
 # never enter rescue config mode, no matter how long there is no RC source
 set rescue_config_delay 0
+# blackbox to LOG00001.BFL in the working directory (betaflight blackbox_virtual)
+set blackbox_dev VIRTUAL
