@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Closed-loop demo with Gazebo GUI: SITL firmware + espfc_quad world + sim/tools/flight_test.py [hover throttle]
+# Closed-loop demo with Gazebo GUI: SITL firmware + espfc_quad world + sim/tools/flight_test.py [scenario]
+# usage: bin/sim-flight.sh [scenario file], default: sim/scenarios/hover.fly
 # Ctrl+C stops everything. Requires: pio run -e sitl, bin/sim-build.sh
 set -e
 cd "$(dirname "$0")/.."

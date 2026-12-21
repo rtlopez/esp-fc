@@ -172,14 +172,38 @@ Plugin usage in SDF, inside a `<model>`:
 `bin/sim-flight.sh` runs the whole demo with the Gazebo GUI (firmware, world and `flight_test.py`), Ctrl+C stops it.
 The manual steps are below.
 
-`sim/tools/flight_test.py` arms the firmware over UDP RC (aux1 = arm, aux2 = 1500 for angle mode), ramps the throttle and
-prints altitude, attitude, motors and arming blockers read over MSP. Start the firmware first, then the headless simulator:
+`sim/tools/flight_test.py [scenario]` sends RC over UDP following a scenario file (default `sim/scenarios/hover.fly`:
+aux1 = arm, aux2 = 1500 for angle mode, throttle ramp, yaw, hover, cut) and prints altitude, attitude, motors and arming
+blockers read over MSP. Start the firmware first, then the headless simulator:
 
 ```bash
 .pio/build/sitl/program &
 docker compose --profile sim run --rm sim gz sim -s -r --iterations 25000 espfc_quad.sdf &
-sim/tools/flight_test.py 1405
+sim/tools/flight_test.py sim/scenarios/hover.fly
 ```
+
+### Scenario format
+
+One line is one stage, `#` starts a comment:
+
+```
+<duration_s> [channel=value[~transition]] ...
+```
+
+- channels: `roll pitch thr yaw`, `arm` (= `aux1`), `angle` (= `aux2`), `aux1`..`aux12`, `ch1`..`ch16`
+- values: 1000..2000 or `lo` (1000), `mid` (1500), `hi` (2000)
+- transition: none is a step, `~<s>` is linear, `~smooth:<s>` is smoothstep, over the given time from the start of the stage,
+  must not be longer than the stage
+- a channel not listed in a stage keeps its value, the initial state is roll/pitch/yaw = mid, throttle and aux = lo
+
+```
+4                         # idle
+1       arm=hi angle=mid  # arm, angle mode
+2       thr=1410~1.64     # throttle ramp
+3       yaw=1550~smooth:0.5
+```
+
+The parser is covered by `python3 -m unittest discover -s sim/tools -p 'test_*.py'`.
 
 Notes:
 - Do not start the firmware long before the RC source. Without RC frames for `rescue_config_delay` (30 s) the firmware enters
