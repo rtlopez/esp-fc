@@ -21,7 +21,7 @@ services:
     build:
       context: docker/sim
     network_mode: "host"
-    user: "1000:1000"
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
     group_add:
       - "${VIDEO_GID:-44}"
       - "${RENDER_GID:-109}"
@@ -32,15 +32,14 @@ services:
     environment:
       DISPLAY: "${DISPLAY:-:0}"
       XAUTHORITY: "/tmp/.Xauthority"
-      HOME: "/home/ubuntu"
+      HOME: "/tmp/home"
+      USER: "ubuntu"
     volumes:
       - /tmp/.X11-unix:/tmp/.X11-unix
       - ${XAUTHORITY:-${HOME}/.Xauthority}:/tmp/.Xauthority:ro
       - ./sim:/sim
       - ./lib/Hal/include:/opt/espfc/include:ro
-      - sim-home:/home/ubuntu
     working_dir: /sim
 
 volumes:
   platformio:
-  sim-home:
