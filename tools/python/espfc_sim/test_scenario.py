@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Scenario parser tests, run: python3 -m unittest discover -s sim/tools -p 'test_*.py'"""
+"""Scenario parser tests, run: python3 -m unittest discover -s tools/python -p 'test_*.py'"""
 
-import sys
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from flight_test import DEFAULT_SCENARIO, ScenarioError, load_scenario, parse_scenario  # noqa: E402
+from espfc_sim.scenario import ScenarioError, load_scenario, parse_scenario
+
+DEFAULT_SCENARIO = Path(__file__).resolve().parents[3] / "sim" / "scenarios" / "hover.fly"
 
 ROLL, PITCH, THR, YAW, ARM, ANGLE = range(6)
 

@@ -63,6 +63,8 @@ jobs:
           command -v cmake >/dev/null && cmake --version | head -1 || true
       - name: Run PlatformIO Test
         run: platformio test -e native
+      - name: Run Python Tests
+        run: python3 -m unittest discover -s tools/python -p 'test_*.py' -v
 
   build:
     needs: [test, version]

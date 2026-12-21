@@ -203,7 +203,7 @@ One line is one stage, `#` starts a comment:
 3       yaw=1550~smooth:0.5
 ```
 
-The parser is covered by `python3 -m unittest discover -s sim/tools -p 'test_*.py'`.
+The parser is covered by `python3 -m unittest discover -s tools/python -p 'test_*.py'` (scenario and MSP frame tests, package `tools/python/espfc_sim` and `tools/python/espfc_msp`).
 
 Notes:
 - Do not start the firmware long before the RC source. Without RC frames for `rescue_config_delay` (30 s) the firmware enters
