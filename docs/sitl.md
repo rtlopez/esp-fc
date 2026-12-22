@@ -63,7 +63,7 @@ The structures must be shared between firmware and plugin, so the layout stays i
   currently identity. Roll and pitch were checked to be consistent between gyro and accelerometer, yaw needs a magnetometer to verify.
 - Timing: last received state is used, no interpolation. Gyro rate is reported as 1 kHz.
 - Baro: pressure comes from the packet (the plugin has to compute it from altitude), temperature is fixed.
-  It is enabled by default for SITL (`ESPFC_BARO_DEV` in `TargetSitl.h`).
+  It is enabled in `sim/config/sitl.cli` (`baro_dev AUTO`), the firmware default is no baro.
 - No magnetometer yet.
 
 ## MSP over TCP
@@ -77,15 +77,15 @@ Without a client the output is dropped. Implemented by `TcpSerial` on the same e
 The Configurator may report that the accelerometer is not calibrated: the firmware does so while the accel bias is exactly zero,
 which stays true for an ideal simulated accelerometer even after calibration. A real Gazebo IMU has a small offset, so it clears there.
 
-Target defaults: `TargetSitl.h` sets `ESPFC_OUTPUT_PROTOCOL` (PWM, so the motors can arm) and `ESPFC_BARO_DEV` (baro enabled);
-other targets keep the previous defaults.
+SITL specific settings (PWM output so the motors can arm, baro, modes) are not compile-time defaults, they live in
+`sim/config/sitl.cli`, see [Startup CLI script](#startup-cli-script).
 
 ## RC input
 
 `InputSitl` is an `InputDevice` that always replaces serial/PPM receivers in the SITL build.
 It exposes the 16 channels of the last `RcPacket` (us, AETR order: roll, pitch, throttle, yaw, aux1...), so mapping, modes,
-arming and failsafe work like with a real receiver. `env:sitl` is built with `ESPFC_DEV_PRESET_MODES`: ARM and AIRMODE on aux1 (above 1300),
-ANGLE on aux2.
+arming and failsafe work like with a real receiver. `sim/config/sitl.cli` sets the modes: ARM and AIRMODE on aux1 (above 1300),
+ANGLE on aux2 (above 1300), ALTHOLD on aux2 (above 1700).
 
 - Before the first packet nothing is reported (throttle low, sticks centered).
 - No packet for 100 ms reports signal loss every 20 ms, so failsafe works. A new packet restores the link.
@@ -142,7 +142,8 @@ set input_max 2000
 ## Smoke test
 
 `python3 sim/tools/sitl_smoke.py [program]` starts the firmware, plays the simulator (state and rc over UDP) and checks MSP over TCP,
-sensors, arming, motor output and a clean exit. Run it after `pio run -e sitl`.
+sensors, arming, motor output and a clean exit. It uses `sim/config/smoke.cli`, the same as `sitl.cli` but without
+blackbox logging to a file. Run it after `pio run -e sitl`.
 
 ## Commands
 
@@ -223,4 +224,4 @@ The parser is covered by `python3 -m unittest discover -s tools/python -p 'test_
 Notes:
 - Do not start the firmware long before the RC source. Without RC frames for `rescue_config_delay` (30 s) the firmware enters
   rescue config mode and stays disarmed (`REBOOT_REQUIRED`) until restarted.
-- With `ESPFC_DEV_PRESET_MODES`, aux2 above 1700 enables ALTHOLD, use 1300-1700 for plain angle mode.
+- With the modes from `sim/config/sitl.cli`, aux2 above 1700 enables ALTHOLD, use 1300-1700 for plain angle mode.

@@ -1,9 +1,17 @@
 # default SITL config, applied on startup after config load, before init
 # used by bin/sim-flight.sh, apply manually with: .pio/build/sitl/program --cli sim/config/sitl.cli
-# async PWM, otherwise sanitize() caps the loop rate to 500 Hz and forces pid_sync 2
+# PWM output so the motors can arm, async otherwise sanitize() caps the loop rate to 500 Hz and forces pid_sync 1
+set output_motor_protocol PWM
 set output_motor_async 1
 set pid_sync 1
 # never enter rescue config mode, no matter how long there is no RC source
 set rescue_config_delay 0
 # blackbox to LOG00001.BFL in the working directory (betaflight blackbox_virtual)
 set blackbox_dev VIRTUAL
+# enable baro (SITL provides a virtual one)
+set baro_dev AUTO
+# modes: ARM and AIRMODE on aux1 above 1300, ANGLE on aux2 above 1300, ALTHOLD on aux2 above 1700
+set mode_0 0 4 1300 2100 0 0
+set mode_1 1 4 1300 2100 0 0
+set mode_2 2 5 1300 2100 0 0
+set mode_3 3 5 1700 2100 0 0

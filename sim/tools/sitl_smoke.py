@@ -9,6 +9,7 @@ import threading
 import time
 
 PROGRAM = sys.argv[1] if len(sys.argv) > 1 else ".pio/build/sitl/program"
+CLI = "sim/config/smoke.cli"
 G = 9.80665
 MSP_STATUS = 150  # also checks commands above 127 (char signedness)
 
@@ -57,7 +58,7 @@ def main():
         except BlockingIOError:
             return last
 
-    prog = subprocess.Popen([PROGRAM])
+    prog = subprocess.Popen([PROGRAM, "--cli", CLI])
     threading.Thread(target=feed, daemon=True).start()
     failures = []
 

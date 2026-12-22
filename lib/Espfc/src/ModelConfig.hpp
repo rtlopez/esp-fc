@@ -654,11 +654,7 @@ struct OutputChannelConfig
 
 struct OutputConfig
 {
-#ifdef ESPFC_OUTPUT_PROTOCOL
-  int8_t protocol = ESPFC_OUTPUT_PROTOCOL;
-#else
   int8_t protocol = Hal::ESC_PROTOCOL_DISABLED;
-#endif
   int8_t async = false;
   int8_t dshotTelemetry = false;
   int8_t motorPoles = 14;
@@ -824,11 +820,7 @@ struct AccelConfig
 struct BaroConfig
 {
   int8_t bus = Hal::BUS_AUTO;
-#ifdef ESPFC_BARO_DEV
-  int8_t dev = ESPFC_BARO_DEV;
-#else
   int8_t dev = BARO_NONE;
-#endif
   FilterConfig filter{FILTER_BIQUAD, 3};
 };
 
