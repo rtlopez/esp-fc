@@ -160,6 +160,9 @@ docker compose --profile sim run --rm sim bash   # shell inside the image
 ```
 
 `bin/sim.sh` detects `video` and `render` group ids and uses `XAUTHORITY`. GUI goes through X11 (XWayland works).
+The GUI layout and initial camera come from `sim/config/gui.config` (copy of the Gazebo default, `camera_pose` changed).
+`SIM_FOLLOW=<model>` makes the camera follow the model from the start, offset from `SIM_FOLLOW_OFFSET="x y z"`
+(default `-4 0 2`, relative to the model in the world frame); `bin/sim-flight.sh` and `bin/sim-rc.sh` follow `espfc_quad`.
 On first run the X3 UAV model is downloaded from Gazebo Fuel, so internet access is needed.
 Set `VIDEO_GID` / `RENDER_GID` manually when running `docker compose` without the script.
 

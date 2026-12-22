@@ -18,7 +18,7 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-bin/sim.sh espfc_quad.sdf >"$LOG" 2>&1 &
+SIM_FOLLOW=espfc_quad bin/sim.sh espfc_quad.sdf >"$LOG" 2>&1 &
 PIDS+=($!)
 echo "waiting for Gazebo..."
 until grep -q "EspFcSitlPlugin attached" "$LOG"; do
