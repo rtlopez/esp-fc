@@ -39,11 +39,14 @@ def main():
 
     def feed():
         t0 = time.time()
+        tick = 0
         while not stop.is_set():
             t = time.time() - t0
             state = struct.pack("18d", t, 0, 0, 0, 0, 0, G, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 101325.0)
             state_sock.sendto(state, ("127.0.0.1", 9003))
-            state_sock.sendto(struct.pack("<d16H", t, *channels), ("127.0.0.1", 9004))
+            if tick % 5 == 0:  # state at 500 Hz, rc at 100 Hz
+                state_sock.sendto(struct.pack("<d16H", t, *channels), ("127.0.0.1", 9004))
+            tick += 1
             time.sleep(0.002)
 
     def motors():

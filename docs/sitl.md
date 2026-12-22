@@ -103,9 +103,24 @@ bin/rc.sh --name Radiomaster -v  # select by name, print channels
 bin/rc.sh --map "roll=ABS_X,pitch=-ABS_Y,throttle=-ABS_Z,yaw=ABS_RZ" --aux "aux1=BTN_TRIGGER"
 ```
 
-Default mapping (gamepad, mode 2): left stick throttle/yaw, right stick roll/pitch, a leading `-` inverts an axis.
-Aux channels are toggled by buttons (default: aux1 `BTN_SOUTH` is arm, aux2 `BTN_EAST` is angle).
+Mappings live in `sim/config/rc_presets.json`, each preset has `match` (device name substring), `axes` and `aux`.
+Without `--preset` the first joystick matching a preset is used with that preset, otherwise the default mapping
+(generic gamepad, mode 2: left stick throttle/yaw, right stick roll/pitch). `--map` and `--aux` override the preset.
+
+```
+bin/rc.sh --preset radiomaster   # RC transmitter in USB joystick mode
+bin/rc.sh --preset gamepad       # DragonRise gamepad
+```
+
+In `axes` a leading `-` inverts an axis. In `aux`, `BTN_*` is a button that toggles the channel between 1000 and 2000
+(default: aux1 `BTN_SOUTH` is arm, aux2 `BTN_EAST` is angle), `ABS_*` maps an axis (e.g. a switch on a transmitter)
+directly to the channel. Axes missing on the device are skipped with a warning.
+The `radiomaster` preset assumes the EdgeTX default channel order (AETR on the first four channels, switches after them),
+check it with `--list` and `-v` and adjust.
 When the joystick disconnects the bridge exits, the firmware goes into failsafe.
+
+`bin/sim-rc.sh [rc_bridge.py args]` starts the firmware, the Gazebo GUI and the joystick bridge together, the manual
+counterpart of `bin/sim-flight.sh`. Ctrl+C stops everything.
 
 ### Startup CLI script
 

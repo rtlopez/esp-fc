@@ -2,11 +2,13 @@
 """Joystick to Esp-Fc SITL bridge, sends RcPacket (see lib/Hal/include/Hal/Sitl/Protocol.hpp) over UDP."""
 
 import argparse
+import json
 import selectors
 import socket
 import struct
 import sys
 import time
+from pathlib import Path
 
 import evdev
 from evdev import ecodes
@@ -17,6 +19,7 @@ AETR = {"roll": 0, "pitch": 1, "throttle": 2, "yaw": 3}
 DEFAULT_MAP = "roll=ABS_RX,pitch=-ABS_RY,throttle=-ABS_Y,yaw=ABS_X"
 DEFAULT_AUX = "aux1=BTN_SOUTH,aux2=BTN_EAST,aux3=BTN_WEST,aux4=BTN_NORTH"
 DEADZONE = 0.03
+PRESETS_FILE = Path(__file__).resolve().parent.parent / "config" / "rc_presets.json"
 
 
 def normalize(value, lo, hi, invert=False, deadzone=0.0):
@@ -27,7 +30,7 @@ def normalize(value, lo, hi, invert=False, deadzone=0.0):
     if abs(x) < deadzone:
         x = 0.0
     x = max(-1.0, min(1.0, -x if invert else x))
-    return int(round(1500 + 500 * x))
+    return round(1500 + 500 * x)
 
 
 def parse_map(text):
@@ -40,11 +43,38 @@ def parse_map(text):
 
 
 def parse_aux(text):
-    result = {}
+    """Split aux mapping into toggle buttons (BTN_*) and axes (ABS_*, optional '-')."""
+    buttons, axes = {}, {}
     for item in filter(None, text.split(",")):
         name, code = item.split("=")
-        result[int(name.strip().removeprefix("aux")) - 1] = code.strip()
-    return result
+        idx = int(name.strip().removeprefix("aux")) - 1
+        code = code.strip()
+        if code.lstrip("-").startswith("ABS_"):
+            axes[idx] = (code.lstrip("-"), code.startswith("-"))
+        else:
+            buttons[idx] = code
+    return buttons, axes
+
+
+def load_presets():
+    try:
+        return json.loads(PRESETS_FILE.read_text())
+    except (OSError, ValueError) as e:
+        sys.exit(f"cannot read presets {PRESETS_FILE}: {e}")
+
+
+def match_preset(presets, dev_name):
+    for name, preset in presets.items():
+        if preset["match"].lower() in dev_name.lower():
+            return name
+    return None
+
+
+def as_list(names):
+    """evdev returns a list of aliases for some codes, e.g. BTN_SOUTH."""
+    if names is None:
+        return []
+    return names if isinstance(names, list) else [names]
 
 
 def build_packet(timestamp, channels):
@@ -70,25 +100,41 @@ def list_devices():
             print(f"    {ecodes.ABS.get(code, code)}: {info.min}..{info.max}")
 
 
-def pick_device(path, name):
+def pick_device(path, name, presets):
     if path:
         return evdev.InputDevice(path)
-    for dev in find_devices():
+    devices = find_devices()
+    if not name:
+        for dev in devices:
+            if match_preset(presets, dev.name):
+                return dev
+    for dev in devices:
         if not name or name.lower() in dev.name.lower():
             return dev
     sys.exit("no joystick found, use --list")
 
 
 def main():
+    presets = load_presets()
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--list", action="store_true", help="list joysticks and axes")
     ap.add_argument("--device", help="evdev path, e.g. /dev/input/event5")
     ap.add_argument("--name", help="select joystick by name substring")
+    ap.add_argument(
+        "--preset",
+        choices=sorted(presets),
+        help=f"mapping preset from {PRESETS_FILE.name}, by default matched by device name",
+    )
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=9004)
     ap.add_argument("--rate", type=int, default=100, help="packets per second")
-    ap.add_argument("--map", default=DEFAULT_MAP, help="axes, prefix code with '-' to invert")
-    ap.add_argument("--aux", default=DEFAULT_AUX, help="toggle buttons for aux channels")
+    ap.add_argument(
+        "--map", help="axes, prefix code with '-' to invert, overrides preset"
+    )
+    ap.add_argument(
+        "--aux",
+        help="aux channels: BTN_* toggles, ABS_* maps the axis, overrides preset",
+    )
     ap.add_argument("-v", "--verbose", action="store_true")
     args = ap.parse_args()
 
@@ -96,13 +142,22 @@ def main():
         list_devices()
         return
 
-    dev = pick_device(args.device, args.name)
-    axes_cfg = parse_map(args.map)
-    aux_cfg = parse_aux(args.aux)
-    abs_info = {ecodes.ABS.get(c, c): i for c, i in dev.capabilities().get(ecodes.EV_ABS, [])}
+    name = args.name or (presets[args.preset]["match"] if args.preset else None)
+    dev = pick_device(args.device, name, presets)
+    preset_name = args.preset or match_preset(presets, dev.name)
+    preset = presets.get(preset_name, {})
+    axes_cfg = parse_map(args.map or preset.get("axes", DEFAULT_MAP))
+    aux_buttons, aux_axes = parse_aux(args.aux or preset.get("aux", DEFAULT_AUX))
+    abs_info = {
+        ecodes.ABS.get(c, c): i for c, i in dev.capabilities().get(ecodes.EV_ABS, [])
+    }
     for name, (code, _) in axes_cfg.items():
         if name not in AETR or code not in abs_info:
             sys.exit(f"bad axis mapping {name}={code}, use --list")
+
+    for idx in [i for i, (code, _) in aux_axes.items() if code not in abs_info]:
+        print(f"warning: aux{idx + 1} axis {aux_axes[idx][0]} not found", file=sys.stderr)
+        del aux_axes[idx]
 
     channels = [1500] * CHANNELS
     channels[AETR["throttle"]] = 1000
@@ -110,12 +165,17 @@ def main():
         channels[i] = 1000
     values = {code: info.value for code, info in abs_info.items()}
 
+    targets = [
+        (AETR[n], code, inv, 0.0 if n == "throttle" else DEADZONE)
+        for n, (code, inv) in axes_cfg.items()
+    ]
+    targets += [(4 + i, code, inv, 0.0) for i, (code, inv) in aux_axes.items()]
+
     def update_axis(code_name):
-        for name, (code, invert) in axes_cfg.items():
+        for ch, code, invert, dz in targets:
             if code == code_name:
                 info = abs_info[code]
-                dz = 0.0 if name == "throttle" else DEADZONE
-                channels[AETR[name]] = normalize(values[code], info.min, info.max, invert, dz)
+                channels[ch] = normalize(values[code], info.min, info.max, invert, dz)
 
     for code_name in abs_info:
         update_axis(code_name)
@@ -125,7 +185,11 @@ def main():
     sel.register(dev, selectors.EVENT_READ)
     period = 1.0 / args.rate
     next_send = time.monotonic()
-    print(f"{dev.name} ({dev.path}) -> {args.host}:{args.port}", file=sys.stderr)
+    print(
+        f"{dev.name} ({dev.path}) preset={preset_name or 'default'} "
+        f"-> {args.host}:{args.port}",
+        file=sys.stderr,
+    )
 
     try:
         while True:
@@ -138,8 +202,8 @@ def main():
                             values[name] = ev.value
                             update_axis(name)
                     elif ev.type == ecodes.EV_KEY and ev.value == 1:
-                        for aux, btn in aux_cfg.items():
-                            if ecodes.BTN.get(ev.code, ecodes.KEY.get(ev.code)) == btn:
+                        for aux, btn in aux_buttons.items():
+                            if btn in as_list(ecodes.BTN.get(ev.code, ecodes.KEY.get(ev.code))):
                                 ch = 4 + aux
                                 channels[ch] = 2000 if channels[ch] < 1500 else 1000
             now = time.monotonic()

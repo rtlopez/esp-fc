@@ -24,6 +24,9 @@
 			"editor.defaultFormatter": "llvm-vs-code-extensions.vscode-clangd",
 			"editor.formatOnSave": true
 		},
+		"python.analysis.extraPaths": [
+			"${workspaceFolder}/tools/python"
+		],
 		"C_Cpp.intelliSenseEngine": "disabled",
 		"clangd.arguments": [
 			"--background-index",
