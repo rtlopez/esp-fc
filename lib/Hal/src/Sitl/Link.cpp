@@ -1,6 +1,7 @@
 #if defined(ESPFC_SITL)
 
 #include "Link.hpp"
+#include <cstring>
 
 namespace Hal::Sitl {
 
@@ -46,10 +47,12 @@ uint32_t Link::drain(UdpSocket& socket, T& packet)
 {
   uint32_t count = 0;
   T tmp;
+  uint8_t buf[sizeof(T) + 1];
   ssize_t n;
-  while ((n = socket.recv(&tmp, sizeof(tmp) + 1)) > 0)
+  while ((n = socket.recv(buf, sizeof(buf))) > 0)
   {
     if (n != static_cast<ssize_t>(sizeof(tmp))) continue;
+    memcpy(&tmp, buf, sizeof(tmp));
     packet = tmp;
     count++;
   }

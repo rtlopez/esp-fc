@@ -196,7 +196,7 @@ aux1 = arm, aux2 = 1500 for angle mode, throttle ramp, yaw, hover, cut) and prin
 blockers read over MSP. Start the firmware first, then the headless simulator:
 
 ```bash
-.pio/build/sitl/program &
+.pio/build/sitl/program --cli sim/config/sitl.cli &
 docker compose --profile sim run --rm sim gz sim -s -r --iterations 25000 espfc_quad.sdf &
 sim/tools/flight_test.py sim/scenarios/hover.fly
 ```

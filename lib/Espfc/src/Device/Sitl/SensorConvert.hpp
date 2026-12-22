@@ -14,7 +14,7 @@ constexpr double ACCEL_LSB = 16.0 * 9.80665 / 32768.0;         // m/s^2
 
 inline int16_t toRaw(double value, double lsb)
 {
-  return static_cast<int16_t>(std::clamp(std::llround(value / lsb), -32768LL, 32767LL));
+  return static_cast<int16_t>(std::llround(std::clamp(value / lsb, -32768.0, 32767.0)));
 }
 
 // simulator body frame (x forward, y left, z up) to firmware sensor frame

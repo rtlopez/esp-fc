@@ -66,6 +66,8 @@ void test_sitl_to_raw_rounds_and_clamps()
   TEST_ASSERT_EQUAL_INT16(-2, toRaw(-1.0, 0.5));
   TEST_ASSERT_EQUAL_INT16(32767, toRaw(1e9, 0.5));
   TEST_ASSERT_EQUAL_INT16(-32768, toRaw(-1e9, 0.5));
+  TEST_ASSERT_EQUAL_INT16(32767, toRaw(1e300, 0.5));
+  TEST_ASSERT_EQUAL_INT16(-32768, toRaw(-1e300, 0.5));
 }
 
 void test_sitl_gyro_scale()
