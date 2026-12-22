@@ -2,7 +2,7 @@
 
 #include <cstddef>
 
-#if defined(ESPFC_SINGLE_CORE) || defined(ESP32S2) || defined(ESP32C3) || defined(UNIT_TEST)
+#if defined(ESPFC_SINGLE_CORE) || defined(ESP32S2) || defined(ESP32C3) || defined(UNIT_TEST) || defined(ESPFC_SITL)
 #define ESPFC_HAL_CORE_COUNT 1
 #else
 #define ESPFC_HAL_CORE_COUNT 2

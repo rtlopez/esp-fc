@@ -3,6 +3,11 @@
 #include <Hal/Platform.hpp>
 #include <Hal/Task.hpp>
 
+#if defined(ESPFC_SITL)
+#include <Hal/Sitl.hpp>
+#include <cstdio>
+#endif
+
 #if defined(ESPFC_HAL_C_LINKAGE_ENTRY)
 // pico expects C-style linkage
 extern "C" void setup();
@@ -106,4 +111,45 @@ void loop()
   espfc.updateOther();
 }
 
+#endif
+
+#if defined(ESPFC_SITL)
+namespace {
+
+class StdoutSink : public Espfc::Stream::Writable
+{
+public:
+  size_t write(uint8_t c) override
+  {
+    return std::putc(c, stdout) == EOF ? 0 : 1;
+  }
+  size_t write(const uint8_t* data, size_t len) override
+  {
+    return std::fwrite(data, 1, len, stdout);
+  }
+  int availableForWrite() override
+  {
+    return 1;
+  }
+  void flush() override
+  {
+    std::fflush(stdout);
+  }
+  bool isTxFifoEmpty() override
+  {
+    return true;
+  }
+};
+
+StdoutSink stdoutSink;
+
+} // namespace
+
+int main(int argc, char** argv)
+{
+  if (!Hal::Sitl::begin(argc, argv)) return 1;
+  espfc.load(Hal::Sitl::cliScript(), &stdoutSink);
+  espfc.begin();
+  return Hal::Sitl::run(loop, 4000);
+}
 #endif

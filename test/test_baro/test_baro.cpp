@@ -59,6 +59,7 @@ void test_baro_device_get_name()
   using Espfc::Device::BaroDevice;
   TEST_ASSERT_EQUAL_STRING("AUTO", BaroDevice::getName(BARO_DEFAULT));
   TEST_ASSERT_EQUAL_STRING("NONE", BaroDevice::getName(BARO_NONE));
+  TEST_ASSERT_EQUAL_STRING("VIRTUAL", BaroDevice::getName(BARO_VIRTUAL));
   TEST_ASSERT_EQUAL_STRING("?", BaroDevice::getName(BARO_MAX));
 }
 

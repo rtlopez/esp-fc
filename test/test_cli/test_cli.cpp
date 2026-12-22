@@ -517,6 +517,34 @@ void test_cli_backspace_inactive()
   TEST_ASSERT_EQUAL(0, stream.str().length());
 }
 
+void test_cli_process_buffer()
+{
+  Model model;
+  Cli cli{model};
+
+  cli.processBuffer("# comment\nset mixer_type QUADX\nset input_min 1050\n", printer);
+
+  TEST_ASSERT_EQUAL(Espfc::FC_MIXER_QUADX, model.config.mixer.type);
+  TEST_ASSERT_EQUAL(1050, model.config.input.minRc);
+  TEST_ASSERT_FALSE(cli._active);
+  TEST_ASSERT_FALSE(cli._interactive);
+
+  auto result = stream.str();
+  TEST_ASSERT_EQUAL(0x02, result.front());
+  TEST_ASSERT_EQUAL(0x03, result.back());
+  TEST_ASSERT_NOT_EQUAL(std::string::npos, result.find("# set mixer_type QUADX"));
+}
+
+void test_cli_process_buffer_last_line_without_endl()
+{
+  Model model;
+  Cli cli{model};
+
+  cli.processBuffer("set input_min 1050", printer);
+
+  TEST_ASSERT_EQUAL(1050, model.config.input.minRc);
+}
+
 int main(int argc, char** argv)
 {
   UNITY_BEGIN();
@@ -545,5 +573,7 @@ int main(int argc, char** argv)
   RUN_TEST(test_cli_backspace_multiple);
   RUN_TEST(test_cli_backspace_then_execute);
   RUN_TEST(test_cli_backspace_inactive);
+  RUN_TEST(test_cli_process_buffer);
+  RUN_TEST(test_cli_process_buffer_last_line_without_endl);
   return UNITY_END();
 }

@@ -90,6 +90,7 @@ public:
   Cli(Model& model);
   static const Param* initialize(ModelConfig& c);
   bool process(const char c, CliCmd& cmd, Stream::Printer& stream);
+  void processBuffer(const char* buff, Stream::Printer& stream);
   void parse(CliCmd& cmd);
   void execute(CliCmd& cmd, Stream::Printer& s);
 

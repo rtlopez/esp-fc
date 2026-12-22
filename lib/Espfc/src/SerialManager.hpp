@@ -27,6 +27,11 @@ public:
   int reload(ModelChangeEvent event);
   int update();
 
+  Connect::Cli& getCli()
+  {
+    return _cli;
+  }
+
 private:
   static Stream::ReadWritable* getSerialPortById(SerialPort portId);
   void processMsp(SerialPortState& ss);

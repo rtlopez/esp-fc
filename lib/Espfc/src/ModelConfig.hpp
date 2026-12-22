@@ -590,6 +590,7 @@ enum BlackboxLogDevice
   BLACKBOX_DEV_FLASH = 1,
   BLACKBOX_DEV_SDCARD = 2,
   BLACKBOX_DEV_SERIAL = 3,
+  BLACKBOX_DEV_VIRTUAL = 4,
 };
 
 struct PidConfig

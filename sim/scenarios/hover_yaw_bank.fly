@@ -1,0 +1,12 @@
+# duration_s  channel=value[~transition] ...
+# channels: roll pitch thr yaw arm(=aux1) angle(=aux2) aux1..aux12 ch1..ch16, values: 1000..2000, lo mid hi
+# transition: ~<s> linear, ~smooth:<s> smoothstep, none = step; unlisted channels keep their value
+2                            # idle
+0.5     arm=hi angle=mid     # arm, angle mode
+3       thr=1410~1           # liftoff throttle
+0.5     thr=1390~0.2         # hover throttle
+2       yaw=1550~0.2         # yaw start
+1       yaw=1500~0.2         # yaw stop
+2       pitch=1550~0.2       # pitch start
+2       pitch=1500~0.2       # pitch stop
+3       thr=lo arm=lo        # throttle cut

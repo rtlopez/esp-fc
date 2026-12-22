@@ -390,7 +390,7 @@ const Cli::Param* Cli::initialize(ModelConfig& c)
 
   static const char* voltageSourceChoices[] = { "NONE", "ADC", nullptr };
   static const char* currentSourceChoices[] = { "NONE", "ADC", nullptr };
-  static const char* blackboxDevChoices[] = { "NONE", "FLASH", "SD_CARD", "SERIAL", nullptr };
+  static const char* blackboxDevChoices[] = { "NONE", "FLASH", "SD_CARD", "SERIAL", "VIRTUAL", nullptr };
   static const char* blackboxModeChoices[] = { "NORMAL", "TEST", "ALWAYS", nullptr };
   static const char* ledTypeChoices[] = { "SIMPLE", "STRIP", nullptr };
   static const char* simplifiedTunigModeChoices[] = { "OFF", "RP", "RPY", nullptr };
@@ -945,6 +945,18 @@ bool Cli::process(const char c, CliCmd& cmd, Stream::Printer& stream)
   }
 
   return false;
+}
+
+void Cli::processBuffer(const char* buff, Stream::Printer& stream)
+{
+  CliCmd cmd{};
+  process(0x02, cmd, stream); // enter non-interactive session
+  for (const char* c = buff; c && *c; ++c)
+  {
+    process(*c, cmd, stream);
+  }
+  process('\n', cmd, stream); // execute the last line if it has no trailing endl
+  process(0x03, cmd, stream); // leave session
 }
 
 void Cli::parse(CliCmd& cmd)

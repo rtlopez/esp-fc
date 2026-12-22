@@ -7,6 +7,32 @@ on:
   pull_request:
 
 jobs:
+  version:
+    runs-on: ubuntu-26.04
+    outputs:
+      ver: ${{ steps.v.outputs.ver }}
+      rev: ${{ steps.v.outputs.rev }}
+      base: ${{ steps.v.outputs.base }}
+    steps:
+      - id: v
+        run: |
+          VAR_REV=$(echo ${GITHUB_SHA} | cut -c1-7)
+          if [[ $GITHUB_EVENT_NAME == "pull_request" ]]; then
+            VAR_VER="pr${{ github.event.pull_request.number }}"
+            VAR_BASE="espfc_${VAR_VER}"
+          elif [[ $GITHUB_REF == refs/tags/* ]]; then
+            VAR_VER="${GITHUB_REF#refs/tags/}"
+            VAR_BASE="espfc_${VAR_VER}"
+          else
+            VAR_VER="0.0.0"
+            VAR_BASE="espfc_${VAR_REV}"
+          fi
+          echo VERSION=$VAR_VER
+          echo REVISION=$VAR_REV
+          echo "ver=$VAR_VER" >> $GITHUB_OUTPUT
+          echo "rev=$VAR_REV" >> $GITHUB_OUTPUT
+          echo "base=$VAR_BASE" >> $GITHUB_OUTPUT
+
   test:
     runs-on: ubuntu-26.04
     steps:
@@ -23,13 +49,30 @@ jobs:
         with:
           python-version: '3.14'
       - name: Install Dependencies
-        run: pip install --upgrade platformio
+        run: pipx install platformio
+      - name: Print Environment Info
+        run: |
+          lsb_release -ds
+          uname -m
+          command -v gcc g++ cpp clang clang++ || true
+          g++ --version | head -1
+          command -v clang++ >/dev/null && clang++ --version | head -1 || true
+          dpkg-query -W -f='${binary:Package} ${Version}\n' 2>/dev/null | grep -E '^(gcc|g\+\+|cpp|clang|llvm|libc6|libstdc\+\+|binutils)' | sort
+          python3 --version
+          command -v platformio >/dev/null && platformio --version || true
+          command -v cmake >/dev/null && cmake --version | head -1 || true
       - name: Run PlatformIO Test
         run: platformio test -e native
+      - name: Run Python Tests
+        run: python3 -m unittest discover -s tools/python -p 'test_*.py' -v
 
   build:
-    needs: test
+    needs: [test, version]
     runs-on: ubuntu-26.04
+    env:
+      build_ver: ${{ needs.version.outputs.ver }}
+      build_rev: ${{ needs.version.outputs.rev }}
+      build_name: ${{ needs.version.outputs.base }}_${{ matrix.target.name }}
     strategy:
       matrix:
         target:
@@ -54,27 +97,19 @@ jobs:
         with:
           python-version: '3.14'
       - name: Install Dependencies
-        run: pip install --upgrade platformio
+        run: pipx install platformio
 
-      - name: Extract Version
+      - name: Print Environment Info
         run: |
-          VAR_REV=$(echo ${GITHUB_SHA} | cut -c1-7)
-          if [[ $GITHUB_EVENT_NAME == "pull_request" ]]; then
-            VAR_VER="pr${{ github.event.pull_request.number }}"
-            VAR_NAME="espfc_${VAR_VER}_${{ matrix.target.name }}"
-          elif [[ $GITHUB_REF == refs/tags/* ]]; then
-            VAR_VER="${GITHUB_REF#refs/tags/}"
-            VAR_NAME="espfc_${VAR_VER}_${{ matrix.target.name }}"
-          else
-            VAR_VER="0.0.0"
-            VAR_NAME="espfc_${VAR_REV}_${{ matrix.target.name }}"
-          fi
-          echo VERSION=$VAR_VER
-          echo REVISION=$VAR_REV
-          echo FILENAME=$VAR_NAME
-          echo "build_ver=${VAR_VER}" >> $GITHUB_ENV
-          echo "build_rev=${VAR_REV}" >> $GITHUB_ENV
-          echo "build_name=${VAR_NAME}" >> $GITHUB_ENV
+          lsb_release -ds
+          uname -m
+          command -v gcc g++ cpp clang clang++ || true
+          g++ --version | head -1
+          command -v clang++ >/dev/null && clang++ --version | head -1 || true
+          dpkg-query -W -f='${binary:Package} ${Version}\n' 2>/dev/null | grep -E '^(gcc|g\+\+|cpp|clang|llvm|libc6|libstdc\+\+|binutils)' | sort
+          python3 --version
+          command -v platformio >/dev/null && platformio --version || true
+          command -v cmake >/dev/null && cmake --version | head -1 || true
 
       - name: Build Target
         run: |
@@ -100,3 +135,91 @@ jobs:
         with:
           name: "${{ env.build_name }}_0x00.bin"
           path: .pio/build/${{ env.build_name }}_0x00.bin
+
+  sitl:
+    needs: [test, version]
+    runs-on: ubuntu-26.04
+    env:
+      build_ver: ${{ needs.version.outputs.ver }}
+      build_rev: ${{ needs.version.outputs.rev }}
+      build_name: ${{ needs.version.outputs.base }}_sitl
+    steps:
+      - uses: actions/checkout@v6
+      - name: Cache Pio
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cache/pip
+            ~/.platformio/.cache
+          key: ${{ runner.os }}-pio
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+      - name: Install Dependencies
+        run: pipx install platformio
+
+      - name: Print Environment Info
+        run: |
+          lsb_release -ds
+          uname -m
+          command -v gcc g++ cpp clang clang++ || true
+          g++ --version | head -1
+          command -v clang++ >/dev/null && clang++ --version | head -1 || true
+          dpkg-query -W -f='${binary:Package} ${Version}\n' 2>/dev/null | grep -E '^(gcc|g\+\+|cpp|clang|llvm|libc6|libstdc\+\+|binutils)' | sort
+          python3 --version
+          command -v platformio >/dev/null && platformio --version || true
+          command -v cmake >/dev/null && cmake --version | head -1 || true
+
+      - name: Build SITL
+        run: |
+          platformio run -e sitl
+          mv .pio/build/sitl/program .pio/build/${{ env.build_name }}
+        env:
+          PLATFORMIO_BUILD_FLAGS: -DESPFC_REVISION=${{ env.build_rev }} -DESPFC_VERSION=${{ env.build_ver }}
+
+      - name: Create Artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.build_name }}
+          path: .pio/build/${{ env.build_name }}
+
+  plugin:
+    needs: [test, version]
+    runs-on: ubuntu-24.04
+    env:
+      build_name: ${{ needs.version.outputs.base }}_sitl_plugin
+    steps:
+      - uses: actions/checkout@v6
+      - name: Install Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends curl gnupg lsb-release cmake g++
+          sudo curl -fsSL --proto '=https' --proto-redir '=https' --tlsv1.2 https://packages.osrfoundation.org/gazebo.gpg -o /usr/share/keyrings/pkgs-osrf-archive-keyring.gpg
+          echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/pkgs-osrf-archive-keyring.gpg] https://packages.osrfoundation.org/gazebo/ubuntu-stable $(lsb_release -cs) main" | sudo tee /etc/apt/sources.list.d/gazebo-stable.list
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgz-sim8-dev libgz-plugin2-dev libgz-cmake3-dev libzmq3-dev cppzmq-dev
+
+      - name: Print Environment Info
+        run: |
+          lsb_release -ds
+          uname -m
+          command -v gcc g++ cpp clang clang++ || true
+          g++ --version | head -1
+          command -v clang++ >/dev/null && clang++ --version | head -1 || true
+          dpkg-query -W -f='${binary:Package} ${Version}\n' 2>/dev/null | grep -E '^(gcc|g\+\+|cpp|clang|llvm|libc6|libstdc\+\+|binutils)' | sort
+          python3 --version
+          command -v platformio >/dev/null && platformio --version || true
+          command -v cmake >/dev/null && cmake --version | head -1 || true
+
+      - name: Build Plugin
+        run: |
+          cmake -S sim/plugin -B sim/plugin/build -DESPFC_HAL_INCLUDE=$PWD/lib/Hal/include -DCMAKE_BUILD_TYPE=Release
+          cmake --build sim/plugin/build -j"$(nproc)"
+          mv sim/plugin/build/libEspFcSitlPlugin.so ${{ env.build_name }}.so
+
+      - name: Create Artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.build_name }}.so
+          path: ${{ env.build_name }}.so

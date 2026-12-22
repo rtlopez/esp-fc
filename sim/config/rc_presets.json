@@ -1,0 +1,12 @@
+{
+  "gamepad": {
+    "match": "DragonRise",
+    "axes": "roll=ABS_RX,pitch=-ABS_RZ,throttle=-ABS_Y,yaw=ABS_X",
+    "aux": "aux1=BTN_TRIGGER,aux2=BTN_THUMB"
+  },
+  "radiomaster": {
+    "match": "RadioMaster",
+    "axes": "roll=ABS_X,pitch=ABS_Y,throttle=ABS_Z,yaw=ABS_RX",
+    "aux": "aux1=ABS_RY,aux2=ABS_RZ,aux3=ABS_THROTTLE,aux4=ABS_RUDDER"
+  }
+}

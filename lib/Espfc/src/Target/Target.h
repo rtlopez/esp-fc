@@ -12,6 +12,8 @@
 #include "TargetRP2040.h"
 #elif defined(UNIT_TEST)
 #include "TargetUnitTest.h"
+#elif defined(ESPFC_SITL)
+#include "TargetSitl.h"
 #else
 #error "Unsupported platform!"
 #endif

@@ -42,7 +42,10 @@
 compile_commands.json
 __pycache__
 # sonar reports
-/coverage.xml
+/coverage-cpp.xml
+/coverage-python.xml
 /test-report.xml
-/coverage/
+/report/
 AGENTS.local.md
+sim/plugin/build/
+build/

@@ -3,6 +3,7 @@
 #include "Hal/FastCode.hpp"
 #include "Hal/Platform.hpp"
 #include "Hal/Time.hpp"
+#include "Stream/NullWritable.hpp"
 
 namespace Espfc {
 
@@ -12,11 +13,18 @@ Espfc::Espfc()
 {
 }
 
-int Espfc::load()
+int Espfc::load(const char* cliCommands, Stream::Writable* cliOut)
 {
   PIN_DEBUG_INIT();
   _model.load();
   _model.appQueue.begin();
+  if (cliCommands)
+  {
+    Stream::NullWritable nullOut;
+    Stream::Printer out{cliOut ? *cliOut : nullOut};
+    _serial.getCli().processBuffer(cliCommands, out);
+    _model.postLoad(); // sync state with config changed by the cli commands
+  }
   return 1;
 }
 

@@ -87,8 +87,9 @@ public:
 
   bool blackboxEnabled() const
   {
-    // serial or flash
-    return (config.blackbox.dev == BLACKBOX_DEV_SERIAL || config.blackbox.dev == BLACKBOX_DEV_FLASH);
+    // serial, flash or virtual (SITL file)
+    return (config.blackbox.dev == BLACKBOX_DEV_SERIAL || config.blackbox.dev == BLACKBOX_DEV_FLASH ||
+            config.blackbox.dev == BLACKBOX_DEV_VIRTUAL);
   }
 
   bool gyroActive() const

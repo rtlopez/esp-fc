@@ -2,6 +2,9 @@
 #include "Input.hpp"
 #include "Hal/FastCode.hpp"
 #include "Hal/Platform.hpp"
+#if defined(ESPFC_SITL)
+#include "Hal/Sitl.hpp"
+#endif
 #include "Hal/Time.hpp"
 #include "Utils/Filter.hpp"
 #include "Utils/Math.hpp"
@@ -355,6 +358,11 @@ void FAST_CODE_ATTR Input::updateFrameRate()
 
 Device::InputDevice* Input::getInputDevice()
 {
+#if defined(ESPFC_SITL)
+  _sitl.begin({Hal::Sitl::rc, Hal::Sitl::rcCount, Hal::Sitl::rcAgeMs});
+  _model.logger.info().logln("RX SITL");
+  return &_sitl;
+#endif
   auto* serial = _model.getSerialStream(SERIAL_FUNCTION_RX_SERIAL);
   if (serial && _model.isFeatureActive(FEATURE_RX_SERIAL))
   {
