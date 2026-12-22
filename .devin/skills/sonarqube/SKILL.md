@@ -66,7 +66,7 @@ For "new code" metrics prefix metric keys with `new_` (leak period baseline is s
 secret is absent, e.g. forks). Steps:
 
 1. `pio run -e coverage -t compiledb` — generates `compile_commands.json` (`sonar.cfamily.compile-commands`).
-2. `bin/coverage.sh` — runs `pio test -e coverage` and produces `coverage.xml` (gcovr, SonarQube format)
+2. `bin/coverage.sh` — runs `pio test -e coverage` and produces `coverage-cpp.xml` (gcovr, SonarQube format)
    and `test-report.xml` (converted JUnit via `bin/junit_to_sonar.py`).
 3. `sonarqube-scan-action` uploads the analysis.
 

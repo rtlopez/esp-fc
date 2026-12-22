@@ -1,12 +1,16 @@
 #include "Device/Input/InputSitl.hpp"
 #include "Device/Sitl/SensorConvert.hpp"
+#include "Model.hpp"
 #include <unity.h>
 
 using namespace Espfc::Device::Sitl;
 using Espfc::INPUT_IDLE;
 using Espfc::INPUT_LOST;
 using Espfc::INPUT_RECEIVED;
+using Espfc::BLACKBOX_DEV_NONE;
+using Espfc::BLACKBOX_DEV_VIRTUAL;
 using Espfc::Device::Input::InputSitl;
+using Espfc::Model;
 using Hal::Sitl::StatePacket;
 
 namespace {
@@ -175,6 +179,21 @@ void test_sitl_input_without_source()
   TEST_ASSERT_EQUAL(INPUT_IDLE, input.update());
 }
 
+void test_sitl_input_does_not_average()
+{
+  InputSitl input;
+  TEST_ASSERT_FALSE(input.needAverage());
+}
+
+void test_sitl_blackbox_enabled_for_virtual_device()
+{
+  Model model;
+  model.config.blackbox.dev = BLACKBOX_DEV_NONE;
+  TEST_ASSERT_FALSE(model.blackboxEnabled());
+  model.config.blackbox.dev = BLACKBOX_DEV_VIRTUAL;
+  TEST_ASSERT_TRUE(model.blackboxEnabled());
+}
+
 int main(int argc, char** argv)
 {
   UNITY_BEGIN();
@@ -188,5 +207,7 @@ int main(int argc, char** argv)
   RUN_TEST(test_sitl_input_signal_lost_cadence);
   RUN_TEST(test_sitl_input_recovers_after_loss);
   RUN_TEST(test_sitl_input_without_source);
+  RUN_TEST(test_sitl_input_does_not_average);
+  RUN_TEST(test_sitl_blackbox_enabled_for_virtual_device);
   return UNITY_END();
 }

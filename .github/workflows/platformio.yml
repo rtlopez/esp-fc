@@ -49,7 +49,7 @@ jobs:
         with:
           python-version: '3.14'
       - name: Install Dependencies
-        run: pip install --upgrade platformio
+        run: pipx install platformio
       - name: Print Environment Info
         run: |
           lsb_release -ds
@@ -97,7 +97,7 @@ jobs:
         with:
           python-version: '3.14'
       - name: Install Dependencies
-        run: pip install --upgrade platformio
+        run: pipx install platformio
 
       - name: Print Environment Info
         run: |
@@ -157,7 +157,7 @@ jobs:
         with:
           python-version: '3.14'
       - name: Install Dependencies
-        run: pip install --upgrade platformio
+        run: pipx install platformio
 
       - name: Print Environment Info
         run: |
