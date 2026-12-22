@@ -6,8 +6,8 @@ set -e
 cd "$(dirname "$0")/.."
 FC=.pio/build/sitl/program
 LOG=$(mktemp)
-[ -x "$FC" ] || { echo "$FC not found, run: pio run -e sitl" >&2; exit 1; }
-[ -e sim/plugin/build/libEspFcSitlPlugin.so ] || { echo "plugin not built, run: bin/sim-build.sh" >&2; exit 1; }
+[[ -x "$FC" ]] || { echo "$FC not found, run: pio run -e sitl" >&2; exit 1; }
+[[ -e sim/plugin/build/libEspFcSitlPlugin.so ]] || { echo "plugin not built, run: bin/sim-build.sh" >&2; exit 1; }
 
 PIDS=()
 cleanup() {

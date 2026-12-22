@@ -196,7 +196,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends curl gnupg lsb-release cmake g++
           sudo curl -fsSL https://packages.osrfoundation.org/gazebo.gpg -o /usr/share/keyrings/pkgs-osrf-archive-keyring.gpg
-          echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/pkgs-osrf-archive-keyring.gpg] http://packages.osrfoundation.org/gazebo/ubuntu-stable $(lsb_release -cs) main" | sudo tee /etc/apt/sources.list.d/gazebo-stable.list
+          echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/pkgs-osrf-archive-keyring.gpg] https://packages.osrfoundation.org/gazebo/ubuntu-stable $(lsb_release -cs) main" | sudo tee /etc/apt/sources.list.d/gazebo-stable.list
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libgz-sim8-dev libgz-plugin2-dev libgz-cmake3-dev libzmq3-dev cppzmq-dev
 

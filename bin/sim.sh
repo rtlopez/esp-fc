@@ -8,9 +8,9 @@ export VIDEO_GID=$(getent group video | cut -d: -f3)
 export RENDER_GID=$(getent group render | cut -d: -f3)
 export INPUT_GID=$(getent group input | cut -d: -f3)
 export XAUTHORITY=${XAUTHORITY:-$HOME/.Xauthority}
-[ -e "$XAUTHORITY" ] || { echo "XAUTHORITY not found: $XAUTHORITY" >&2; exit 1; }
+[[ -e "$XAUTHORITY" ]] || { echo "XAUTHORITY not found: $XAUTHORITY" >&2; exit 1; }
 docker compose --profile sim build sim
-if [ -n "$SIM_FOLLOW" ]; then
+if [[ -n "$SIM_FOLLOW" ]]; then
   read -r FX FY FZ <<<"${SIM_FOLLOW_OFFSET:--4 0 2}"
   # the CameraTracking service appears once the GUI is up, retry until it answers
   docker compose --profile sim run --rm -T sim sh -c "
