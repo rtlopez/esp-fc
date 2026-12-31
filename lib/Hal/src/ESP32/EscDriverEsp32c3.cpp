@@ -103,6 +103,16 @@ bool EscDriverImpl::attach(size_t channel, int pin, int pulse)
 
 void IRAM_ATTR EscDriverImpl::write(size_t channel, int pulse)
 {
+  if (_protocol == ESC_PROTOCOL_BRUSHED && pulse <= 1000)
+  {
+    // Publish zero before clearing the output. On the single-core C3 the
+    // interrupt sets pins only at frame start. A stalled timer cannot clear them.
+    _slots[channel].pulse = 0;
+    __asm__ __volatile__("" ::: "memory");
+    const int pin = _slots[channel].pin;
+    if (pin >= 0 && pin < 32) GPIO.out_w1tc.out_w1tc = 1u << pin;
+    return;
+  }
   _slots[channel].pulse = usToTicks(pulse);
 }
 
@@ -250,7 +260,8 @@ uint32_t IRAM_ATTR EscDriverImpl::usToTicksReal(EscDriverTimer timer, uint32_t u
 
 int32_t IRAM_ATTR EscDriverImpl::minTicks(EscDriverTimer timer)
 {
-  return 150L;
+  // The final item must schedule the next interrupt, even at full duty.
+  return _protocol == ESC_PROTOCOL_BRUSHED ? TIMER_WAIT_EDGE + 10 : 150L;
 }
 
 uint32_t IRAM_ATTR EscDriverImpl::usToTicks(uint32_t us)
